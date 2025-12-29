@@ -1,0 +1,18 @@
+### Tracks sync state for each device.
+class: SyncCheckpoint
+table: sync_checkpoint
+fields:
+  ### Reference to the vault
+  vaultId: String
+  ### Reference to the device
+  deviceId: String
+  ### Last successful sync timestamp
+  lastSyncAt: DateTime
+  ### Vector clock for conflict resolution (JSON string)
+  vectorClock: String?
+  ### Number of objects synced in last operation
+  lastSyncCount: int, default=0
+indexes:
+  sync_checkpoint_vault_device_unique_idx:
+    fields: vaultId, deviceId
+    unique: true

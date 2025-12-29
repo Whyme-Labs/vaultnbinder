@@ -1,0 +1,9 @@
+### Exception thrown when sync operations fail.
+exception: SyncException
+fields:
+  ### Error code for client handling
+  code: String
+  ### Human-readable error message
+  message: String
+  ### Optional conflicting object IDs
+  conflictingIds: List<String>?

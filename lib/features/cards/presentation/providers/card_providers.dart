@@ -1,0 +1,205 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../database/providers/database_providers.dart';
+import '../../../../encryption/providers/crypto_providers.dart';
+import '../../../vault/presentation/providers/vault_providers.dart';
+import '../../data/repositories/card_repository_impl.dart';
+import '../../domain/entities/card_entity.dart';
+import '../../domain/repositories/card_repository.dart';
+
+/// Provider for the CardRepository.
+final cardRepositoryProvider = Provider<CardRepository>((ref) {
+  final cardsDao = ref.watch(cardsDaoProvider);
+  final cryptoService = ref.watch(cryptoServiceProvider);
+  final vaultRootKey = ref.watch(vaultRootKeyProvider);
+
+  if (vaultRootKey == null) {
+    throw VaultLockedException();
+  }
+
+  return CardRepositoryImpl(
+    cardsDao: cardsDao,
+    cryptoService: cryptoService,
+    vaultRootKey: vaultRootKey,
+  );
+});
+
+/// Provider for watching all cards.
+final allCardsProvider = StreamProvider<List<CardModel>>((ref) {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.watchAllCards();
+});
+
+/// Provider for watching unfiled cards.
+final unfiledCardsProvider = StreamProvider<List<CardModel>>((ref) {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.watchUnfiledCards();
+});
+
+/// Provider for watching cards with canvas positions.
+final cardsWithPositionsProvider = StreamProvider<List<CardWithPositionModel>>((ref) {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.watchCardsWithPositions();
+});
+
+/// Provider for getting a single card by ID.
+final cardByIdProvider =
+    FutureProvider.family<CardModel?, String>((ref, id) async {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.getCardById(id);
+});
+
+/// Provider for unfiled cards count.
+final unfiledCardsCountProvider = Provider<int>((ref) {
+  final unfiledCards = ref.watch(unfiledCardsProvider);
+  return unfiledCards.when(
+    data: (cards) => cards.length,
+    loading: () => 0,
+    error: (_, __) => 0,
+  );
+});
+
+/// Notifier for card operations.
+class CardNotifier extends StateNotifier<AsyncValue<void>> {
+  final CardRepository _repository;
+
+  CardNotifier(this._repository) : super(const AsyncValue.data(null));
+
+  /// Create a new card.
+  Future<CardModel?> createCard(CreateCardInput input) async {
+    state = const AsyncValue.loading();
+    try {
+      final card = await _repository.createCard(input);
+      state = const AsyncValue.data(null);
+      return card;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      return null;
+    }
+  }
+
+  /// Update a card.
+  Future<CardModel?> updateCard(String id, UpdateCardInput input) async {
+    state = const AsyncValue.loading();
+    try {
+      final card = await _repository.updateCard(id, input);
+      state = const AsyncValue.data(null);
+      return card;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      return null;
+    }
+  }
+
+  /// Delete a card.
+  Future<bool> deleteCard(String id) async {
+    state = const AsyncValue.loading();
+    try {
+      final result = await _repository.deleteCard(id);
+      state = const AsyncValue.data(null);
+      return result;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      return false;
+    }
+  }
+
+  /// Update filing status.
+  Future<bool> updateFilingStatus(String id, FilingStatus status) async {
+    try {
+      return await _repository.updateFilingStatus(id, status);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Update card position.
+  Future<void> updateCardPosition(String cardId, CanvasPositionModel position) async {
+    try {
+      await _repository.updateCardPosition(cardId, position);
+    } catch (e) {
+      // Silently fail for position updates
+    }
+  }
+}
+
+/// Provider for card operations notifier.
+final cardNotifierProvider =
+    StateNotifierProvider<CardNotifier, AsyncValue<void>>((ref) {
+  final repository = ref.watch(cardRepositoryProvider);
+  return CardNotifier(repository);
+});
+
+/// Provider for currently selected card ID on canvas.
+final selectedCardIdProvider = StateProvider<String?>((ref) => null);
+
+/// Provider for canvas view state.
+final canvasViewStateProvider =
+    StateNotifierProvider<CanvasViewStateNotifier, CanvasViewState>((ref) {
+  return CanvasViewStateNotifier();
+});
+
+/// Canvas view state.
+class CanvasViewState {
+  final double scale;
+  final double offsetX;
+  final double offsetY;
+  final bool isPanning;
+
+  const CanvasViewState({
+    this.scale = 1.0,
+    this.offsetX = 0.0,
+    this.offsetY = 0.0,
+    this.isPanning = false,
+  });
+
+  CanvasViewState copyWith({
+    double? scale,
+    double? offsetX,
+    double? offsetY,
+    bool? isPanning,
+  }) {
+    return CanvasViewState(
+      scale: scale ?? this.scale,
+      offsetX: offsetX ?? this.offsetX,
+      offsetY: offsetY ?? this.offsetY,
+      isPanning: isPanning ?? this.isPanning,
+    );
+  }
+}
+
+/// Notifier for canvas view state.
+class CanvasViewStateNotifier extends StateNotifier<CanvasViewState> {
+  CanvasViewStateNotifier() : super(const CanvasViewState());
+
+  void setScale(double scale) {
+    state = state.copyWith(scale: scale.clamp(0.5, 3.0));
+  }
+
+  void setOffset(double x, double y) {
+    state = state.copyWith(offsetX: x, offsetY: y);
+  }
+
+  void pan(double dx, double dy) {
+    state = state.copyWith(
+      offsetX: state.offsetX + dx,
+      offsetY: state.offsetY + dy,
+    );
+  }
+
+  void setIsPanning(bool isPanning) {
+    state = state.copyWith(isPanning: isPanning);
+  }
+
+  void reset() {
+    state = const CanvasViewState();
+  }
+
+  void zoomIn() {
+    setScale(state.scale + 0.1);
+  }
+
+  void zoomOut() {
+    setScale(state.scale - 0.1);
+  }
+}

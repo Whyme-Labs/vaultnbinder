@@ -1,0 +1,274 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../../database/database.dart';
+import '../../../../database/providers/database_providers.dart';
+import '../../../../encryption/providers/crypto_providers.dart';
+import '../../../vault/domain/entities/vault.dart';
+import '../../../vault/presentation/providers/vault_providers.dart';
+import '../../data/services/offline_queue_service.dart';
+import '../../data/services/sync_orchestrator.dart';
+import '../../data/services/sync_service.dart';
+import '../../domain/entities/sync_entities.dart';
+
+part 'sync_providers.g.dart';
+
+/// Default server URL (Serverpod Cloud).
+const String defaultServerUrl = 'https://vaultnbinder.api.serverpod.space/';
+
+/// Provider for sync configuration.
+@riverpod
+class SyncConfigNotifier extends _$SyncConfigNotifier {
+  @override
+  SyncConfig build() {
+    return const SyncConfig(
+      serverUrl: defaultServerUrl,
+      autoSync: true,
+      syncIntervalMinutes: 5,
+      syncOnMobileData: true,
+      backgroundSync: true,
+      maxRetryAttempts: 3,
+    );
+  }
+
+  void updateConfig(SyncConfig config) {
+    state = config;
+  }
+
+  void setServerUrl(String url) {
+    state = state.copyWith(serverUrl: url);
+  }
+
+  void setAutoSync(bool enabled) {
+    state = state.copyWith(autoSync: enabled);
+  }
+
+  void setSyncInterval(int minutes) {
+    state = state.copyWith(syncIntervalMinutes: minutes);
+  }
+
+  void setSyncOnMobileData(bool enabled) {
+    state = state.copyWith(syncOnMobileData: enabled);
+  }
+
+  void setBackgroundSync(bool enabled) {
+    state = state.copyWith(backgroundSync: enabled);
+  }
+}
+
+/// Provider for SyncService.
+@riverpod
+SyncService syncService(Ref ref) {
+  final cryptoService = ref.watch(cryptoServiceProvider);
+  final config = ref.watch(syncConfigNotifierProvider);
+
+  return SyncService(
+    cryptoService: cryptoService,
+    serverUrl: config.serverUrl,
+  );
+}
+
+/// Provider for OfflineQueueService.
+@riverpod
+OfflineQueueService offlineQueueService(Ref ref) {
+  final database = ref.watch(appDatabaseProvider);
+
+  return database.when(
+    data: (db) {
+      if (db == null) throw Exception('Vault is locked');
+      return OfflineQueueService(database: db);
+    },
+    loading: () => throw Exception('Database not ready'),
+    error: (e, _) => throw e,
+  );
+}
+
+/// Provider for SyncOrchestrator.
+@riverpod
+SyncOrchestrator syncOrchestrator(Ref ref) {
+  final syncService = ref.watch(syncServiceProvider);
+  final queueService = ref.watch(offlineQueueServiceProvider);
+  final cryptoService = ref.watch(cryptoServiceProvider);
+
+  return SyncOrchestrator(
+    syncService: syncService,
+    queueService: queueService,
+    cryptoService: cryptoService,
+  );
+}
+
+/// Provider for device info.
+@riverpod
+Future<SyncDeviceInfo> deviceInfo(Ref ref) async {
+  final deviceInfoPlugin = DeviceInfoPlugin();
+  String deviceId;
+  String deviceName;
+  String platform;
+
+  if (Platform.isIOS) {
+    final iosInfo = await deviceInfoPlugin.iosInfo;
+    deviceId = iosInfo.identifierForVendor ?? 'unknown';
+    deviceName = iosInfo.name;
+    platform = 'ios';
+  } else if (Platform.isAndroid) {
+    final androidInfo = await deviceInfoPlugin.androidInfo;
+    deviceId = androidInfo.id;
+    deviceName = '${androidInfo.brand} ${androidInfo.model}';
+    platform = 'android';
+  } else if (Platform.isMacOS) {
+    final macInfo = await deviceInfoPlugin.macOsInfo;
+    deviceId = macInfo.systemGUID ?? 'unknown';
+    deviceName = macInfo.computerName;
+    platform = 'macos';
+  } else if (Platform.isWindows) {
+    final windowsInfo = await deviceInfoPlugin.windowsInfo;
+    deviceId = windowsInfo.deviceId;
+    deviceName = windowsInfo.computerName;
+    platform = 'windows';
+  } else if (Platform.isLinux) {
+    final linuxInfo = await deviceInfoPlugin.linuxInfo;
+    deviceId = linuxInfo.machineId ?? 'unknown';
+    deviceName = linuxInfo.prettyName;
+    platform = 'linux';
+  } else {
+    deviceId = 'unknown';
+    deviceName = 'Unknown Device';
+    platform = 'unknown';
+  }
+
+  return SyncDeviceInfo(
+    deviceId: deviceId,
+    deviceName: deviceName,
+    platform: platform,
+  );
+}
+
+/// Notifier for sync state.
+class SyncStateNotifier extends StateNotifier<SyncState> {
+  final SyncOrchestrator _orchestrator;
+  final OfflineQueueService _queueService;
+  final Ref _ref;
+
+  SyncStateNotifier({
+    required SyncOrchestrator orchestrator,
+    required OfflineQueueService queueService,
+    required Ref ref,
+  })  : _orchestrator = orchestrator,
+        _queueService = queueService,
+        _ref = ref,
+        super(const SyncState(status: SyncStatus.idle)) {
+    // Listen to orchestrator state changes
+    _orchestrator.stateStream.listen((newState) {
+      state = newState;
+    });
+  }
+
+  /// Initialize sync for the current vault.
+  Future<void> initialize() async {
+    final vaultState = _ref.read(vaultStateProvider);
+    if (vaultState is! VaultStateUnlocked) {
+      return;
+    }
+
+    final config = _ref.read(syncConfigNotifierProvider);
+    final deviceInfo = await _ref.read(deviceInfoProvider.future);
+
+    await _orchestrator.initialize(
+      vaultId: vaultState.vaultId,
+      deviceId: deviceInfo.deviceId,
+      config: config,
+    );
+
+    state = _orchestrator.currentState;
+  }
+
+  /// Perform a manual sync.
+  Future<SyncOperationResult> sync() async {
+    return await _orchestrator.performFullSync();
+  }
+
+  /// Queue a change for sync.
+  Future<void> queueChange({
+    required String objectId,
+    required SyncObjectType objectType,
+    required ChangeOperation operation,
+    required List<int> data,
+  }) async {
+    final vaultRootKey = _ref.read(vaultRootKeyProvider);
+    if (vaultRootKey == null) {
+      throw Exception('Vault is locked');
+    }
+
+    await _orchestrator.queueChange(
+      objectId: objectId,
+      objectType: objectType,
+      operation: operation,
+      data: Uint8List.fromList(data),
+      vaultRootKey: vaultRootKey,
+    );
+  }
+
+  /// Get pending changes count.
+  Future<int> getPendingCount() async {
+    return await _queueService.getPendingCount();
+  }
+
+  /// Get conflicts.
+  Future<List<SyncMetadataData>> getConflicts() async {
+    return await _orchestrator.getConflicts();
+  }
+
+  /// Resolve conflict keeping local version.
+  Future<void> resolveKeepLocal(String objectId, String objectType) async {
+    await _orchestrator.resolveKeepLocal(objectId, objectType);
+  }
+
+  /// Resolve conflict keeping server version.
+  Future<void> resolveKeepServer(String objectId, String objectType) async {
+    await _orchestrator.resolveKeepServer(objectId, objectType);
+  }
+
+  @override
+  void dispose() {
+    _orchestrator.dispose();
+    super.dispose();
+  }
+}
+
+/// Provider for sync state notifier.
+final syncStateNotifierProvider =
+    StateNotifierProvider<SyncStateNotifier, SyncState>((ref) {
+  final orchestrator = ref.watch(syncOrchestratorProvider);
+  final queueService = ref.watch(offlineQueueServiceProvider);
+
+  return SyncStateNotifier(
+    orchestrator: orchestrator,
+    queueService: queueService,
+    ref: ref,
+  );
+});
+
+/// Provider for whether sync is enabled.
+@riverpod
+bool syncEnabled(Ref ref) {
+  final config = ref.watch(syncConfigNotifierProvider);
+  return config.autoSync;
+}
+
+/// Provider for pending sync count.
+@riverpod
+Future<int> pendingSyncCount(Ref ref) async {
+  final queueService = ref.watch(offlineQueueServiceProvider);
+  return await queueService.getPendingCount();
+}
+
+/// Provider for sync conflicts.
+@riverpod
+Future<List<SyncMetadataData>> syncConflicts(Ref ref) async {
+  final queueService = ref.watch(offlineQueueServiceProvider);
+  return await queueService.getConflicts();
+}

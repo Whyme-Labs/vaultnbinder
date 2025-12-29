@@ -1,0 +1,26 @@
+### Cloud backup metadata and storage.
+class: CloudBackup
+table: cloud_backup
+fields:
+  ### Reference to the vault
+  vaultId: String
+  ### Unique backup identifier
+  backupId: String
+  ### When the backup was created
+  createdAt: DateTime
+  ### Device that created the backup
+  createdByDevice: String
+  ### Size of the backup in bytes
+  sizeBytes: int
+  ### Encrypted backup data (full vault snapshot)
+  encryptedData: ByteData
+  ### Backup format version
+  formatVersion: int, default=1
+  ### Optional description/label
+  label: String?
+indexes:
+  cloud_backup_vault_backup_unique_idx:
+    fields: vaultId, backupId
+    unique: true
+  cloud_backup_vault_created_idx:
+    fields: vaultId, createdAt

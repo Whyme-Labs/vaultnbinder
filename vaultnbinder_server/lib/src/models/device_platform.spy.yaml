@@ -1,0 +1,10 @@
+### Supported device platforms.
+enum: DevicePlatform
+serialized: byName
+values:
+  - ios
+  - android
+  - macos
+  - windows
+  - linux
+  - web

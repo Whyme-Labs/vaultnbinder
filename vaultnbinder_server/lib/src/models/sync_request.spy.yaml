@@ -1,0 +1,15 @@
+### Request payload for sync operations.
+class: SyncRequest
+fields:
+  ### Vault ID
+  vaultId: String
+  ### Device ID making the request
+  deviceId: String
+  ### Last sync timestamp (for delta sync)
+  lastSyncAt: DateTime?
+  ### Blobs to push to server
+  blobsToPush: List<CipherBlob>?
+  ### Specific object IDs to fetch (optional)
+  objectIdsToFetch: List<String>?
+  ### Object types to fetch (optional filter)
+  objectTypesToFetch: List<String>?

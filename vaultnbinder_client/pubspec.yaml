@@ -1,0 +1,10 @@
+name: vaultnbinder_client
+description: Generated Serverpod client for VaultNBinder.
+
+environment:
+  sdk: '^3.8.0'
+
+dependencies:
+  serverpod_auth_idp_client: 3.1.1
+  serverpod_client: 3.1.1
+

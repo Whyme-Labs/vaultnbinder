@@ -1,0 +1,93 @@
+name: vaultnbinder
+description: "Encrypted personal vault with Canvas, Binder, and Life Log views."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+  riverpod_annotation: ^2.6.1
+
+  # Navigation
+  go_router: ^14.6.2
+
+  # Database (Drift + SQLCipher)
+  # Note: We use drift directly (not drift_flutter) because drift_flutter depends on
+  # sqlite3_flutter_libs which conflicts with sqlcipher_flutter_libs
+  drift: ^2.22.1
+  sqlcipher_flutter_libs: ^0.6.8
+  sqlite3: ^2.7.3
+
+  # Encryption
+  cryptography: ^2.7.0
+  cryptography_flutter: ^2.3.2
+  flutter_secure_storage: ^9.2.2
+
+  # Utilities
+  uuid: ^4.5.1
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.9.0
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  equatable: ^2.0.7
+  collection: ^1.19.0
+  intl: ^0.20.1
+
+  # Biometrics
+  local_auth: ^2.3.0
+
+  # File handling
+  share_plus: ^10.1.3
+  file_picker: ^8.1.6
+  image_picker: ^1.1.2
+
+  # PDF export
+  pdf: ^3.11.2
+  printing: ^5.13.4
+
+  # Local AI (Gemma on-device inference)
+  flutter_gemma: ^0.11.14
+
+  # Icons
+  cupertino_icons: ^1.0.8
+
+  # Serverpod client for sync
+  serverpod_client: ^3.1.0
+  serverpod_flutter: ^3.1.0
+  vaultnbinder_client:
+    path: ./vaultnbinder_client
+
+  # Connectivity & Device Info
+  connectivity_plus: ^6.1.0
+  device_info_plus: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # Linting
+  flutter_lints: ^5.0.0
+
+  # Code generation
+  build_runner: ^2.4.13
+  drift_dev: ^2.22.1
+  freezed: ^3.1.0
+  json_serializable: ^6.9.0
+  riverpod_generator: ^2.6.2
+  go_router_builder: ^2.7.1
+
+  # Testing
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/

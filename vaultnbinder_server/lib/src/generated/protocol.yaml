@@ -1,0 +1,39 @@
+emailIdp:
+  - login:
+  - startRegistration:
+  - verifyRegistrationCode:
+  - finishRegistration:
+  - startPasswordReset:
+  - verifyPasswordResetCode:
+  - finishPasswordReset:
+jwtRefresh:
+  - refreshAccessToken:
+backup:
+  - createBackup:
+  - listBackups:
+  - getBackup:
+  - downloadBackup:
+  - deleteBackup:
+  - getBackupStats:
+device:
+  - registerDevice:
+  - updateDevice:
+  - getDevices:
+  - deauthorizeDevice:
+  - removeDevice:
+  - isDeviceAuthorized:
+sync:
+  - getChanges:
+  - pushChanges:
+  - getBlobs:
+  - deleteBlobs:
+vault:
+  - createVault:
+  - getVault:
+  - getVaultByEmail:
+  - updateKeyVerification:
+  - deactivateVault:
+  - vaultExists:
+  - touchVault:
+greeting:
+  - hello:

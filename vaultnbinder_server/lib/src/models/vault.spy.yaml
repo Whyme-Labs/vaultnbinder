@@ -1,0 +1,25 @@
+### Represents a user's vault in the system.
+### The server only stores encrypted blobs - never plaintext.
+class: Vault
+table: vault
+fields:
+  ### Unique identifier for the vault (UUID)
+  vaultId: String
+  ### User email for account recovery
+  email: String
+  ### Salt used for key derivation (stored for recovery)
+  keySalt: ByteData
+  ### Encrypted verification hash to validate password
+  keyVerification: ByteData
+  ### When the vault was created
+  createdAt: DateTime
+  ### Last activity timestamp
+  lastAccessedAt: DateTime
+  ### Whether the vault is active
+  isActive: bool, default=true
+indexes:
+  vault_id_unique_idx:
+    fields: vaultId
+    unique: true
+  vault_email_idx:
+    fields: email

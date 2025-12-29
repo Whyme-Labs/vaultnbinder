@@ -1,0 +1,9 @@
+### Types of objects that can be synced.
+enum: ObjectType
+serialized: byName
+values:
+  - card
+  - record
+  - lifeLogEntry
+  - attachment
+  - link

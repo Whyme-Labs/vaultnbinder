@@ -1,0 +1,31 @@
+### Encrypted data blob for sync.
+### The server never sees plaintext - only ciphertext.
+class: CipherBlob
+table: cipher_blob
+fields:
+  ### Reference to the vault
+  vaultId: String
+  ### Unique object identifier (from client)
+  objectId: String
+  ### Type of object (card, record, attachment, life_log_entry, link)
+  objectType: String
+  ### Encrypted content (XChaCha20-Poly1305)
+  ciphertext: ByteData
+  ### Encrypted DEK (wrapped with vault root key)
+  encryptedDek: ByteData
+  ### Version number for conflict detection
+  version: int
+  ### When this blob was last modified
+  lastModified: DateTime
+  ### Device ID that made this change
+  lastModifiedBy: String
+  ### Whether this object has been soft-deleted
+  isDeleted: bool, default=false
+indexes:
+  cipher_blob_vault_object_unique_idx:
+    fields: vaultId, objectId
+    unique: true
+  cipher_blob_vault_modified_idx:
+    fields: vaultId, lastModified
+  cipher_blob_vault_type_idx:
+    fields: vaultId, objectType

@@ -1,0 +1,26 @@
+### Represents a registered device that can sync with the vault.
+class: Device
+table: device
+fields:
+  ### Reference to the vault
+  vaultId: String
+  ### Unique device identifier (UUID)
+  deviceId: String
+  ### Human-readable device name (e.g., "iPhone 15 Pro")
+  deviceName: String
+  ### Device platform (ios, android, macos, windows, linux, web)
+  platform: String
+  ### When the device was registered
+  registeredAt: DateTime
+  ### Last sync timestamp
+  lastSyncAt: DateTime?
+  ### Push notification token (for sync notifications)
+  pushToken: String?
+  ### Whether the device is currently authorized
+  isAuthorized: bool, default=true
+indexes:
+  device_vault_device_unique_idx:
+    fields: vaultId, deviceId
+    unique: true
+  device_vault_idx:
+    fields: vaultId

@@ -1,0 +1,17 @@
+### Response payload for sync operations.
+class: SyncResponse
+fields:
+  ### Whether the sync was successful
+  success: bool
+  ### Blobs that have changed since last sync
+  changedBlobs: List<CipherBlob>
+  ### IDs of objects that had conflicts
+  conflictIds: List<String>
+  ### New checkpoint for next sync
+  newCheckpoint: DateTime
+  ### Server timestamp
+  serverTime: DateTime
+  ### Total count of changes available
+  totalChanges: int
+  ### Whether there are more changes to fetch
+  hasMore: bool

@@ -1,0 +1,15 @@
+### Result of a sync operation.
+class: SyncResult
+fields:
+  ### Whether the sync was successful
+  success: bool
+  ### Number of objects pulled from server
+  pulledCount: int
+  ### Number of objects pushed to server
+  pushedCount: int
+  ### IDs of objects that had conflicts
+  conflictIds: List<String>
+  ### New sync checkpoint timestamp
+  newCheckpoint: DateTime
+  ### Server timestamp for clock sync
+  serverTime: DateTime
