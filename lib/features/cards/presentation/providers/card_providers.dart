@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../database/providers/database_providers.dart';
 import '../../../../encryption/providers/crypto_providers.dart';
+import '../../../sync/domain/entities/sync_entities.dart';
+import '../../../sync/presentation/providers/sync_providers.dart';
 import '../../../vault/presentation/providers/vault_providers.dart';
 import '../../data/repositories/card_repository_impl.dart';
 import '../../domain/entities/card_entity.dart';
@@ -60,10 +62,13 @@ final unfiledCardsCountProvider = Provider<int>((ref) {
 });
 
 /// Notifier for card operations.
+///
+/// Handles card CRUD operations and queues changes for sync.
 class CardNotifier extends StateNotifier<AsyncValue<void>> {
   final CardRepository _repository;
+  final Ref _ref;
 
-  CardNotifier(this._repository) : super(const AsyncValue.data(null));
+  CardNotifier(this._repository, this._ref) : super(const AsyncValue.data(null));
 
   /// Create a new card.
   Future<CardModel?> createCard(CreateCardInput input) async {
@@ -71,6 +76,10 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final card = await _repository.createCard(input);
       state = const AsyncValue.data(null);
+
+      // Queue for sync
+      _queueCardChange(card, ChangeOperation.create);
+
       return card;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -84,6 +93,12 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final card = await _repository.updateCard(id, input);
       state = const AsyncValue.data(null);
+
+      // Queue for sync
+      if (card != null) {
+        _queueCardChange(card, ChangeOperation.update);
+      }
+
       return card;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -97,6 +112,12 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
     try {
       final result = await _repository.deleteCard(id);
       state = const AsyncValue.data(null);
+
+      // Queue for sync
+      if (result) {
+        _queueCardDelete(id);
+      }
+
       return result;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -107,7 +128,17 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
   /// Update filing status.
   Future<bool> updateFilingStatus(String id, FilingStatus status) async {
     try {
-      return await _repository.updateFilingStatus(id, status);
+      final result = await _repository.updateFilingStatus(id, status);
+
+      // Queue for sync (get the updated card)
+      if (result) {
+        final card = await _repository.getCardById(id);
+        if (card != null) {
+          _queueCardChange(card, ChangeOperation.update);
+        }
+      }
+
+      return result;
     } catch (e) {
       return false;
     }
@@ -117,8 +148,44 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
   Future<void> updateCardPosition(String cardId, CanvasPositionModel position) async {
     try {
       await _repository.updateCardPosition(cardId, position);
+      // Note: Position updates are not synced to server (local-only canvas positions)
     } catch (e) {
       // Silently fail for position updates
+    }
+  }
+
+  /// Queue a card change for sync.
+  void _queueCardChange(CardModel card, ChangeOperation operation) {
+    try {
+      final syncNotifier = _ref.read(syncManagerNotifierProvider.notifier);
+      syncNotifier.queueCardChange(
+        cardId: card.id,
+        operation: operation,
+        cardData: {
+          'id': card.id,
+          'content': card.content,
+          'cardType': card.cardType.name,
+          'filingStatus': card.filingStatus.name,
+          'createdAt': card.createdAt.toIso8601String(),
+          'updatedAt': card.updatedAt.toIso8601String(),
+        },
+      );
+    } catch (e) {
+      // Sync not ready, silently ignore
+    }
+  }
+
+  /// Queue a card delete for sync.
+  void _queueCardDelete(String cardId) {
+    try {
+      final syncNotifier = _ref.read(syncManagerNotifierProvider.notifier);
+      syncNotifier.queueCardChange(
+        cardId: cardId,
+        operation: ChangeOperation.delete,
+        cardData: {'id': cardId, 'isDeleted': true},
+      );
+    } catch (e) {
+      // Sync not ready, silently ignore
     }
   }
 }
@@ -127,7 +194,7 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
 final cardNotifierProvider =
     StateNotifierProvider<CardNotifier, AsyncValue<void>>((ref) {
   final repository = ref.watch(cardRepositoryProvider);
-  return CardNotifier(repository);
+  return CardNotifier(repository, ref);
 });
 
 /// Provider for currently selected card ID on canvas.

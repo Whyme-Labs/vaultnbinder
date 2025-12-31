@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/cards/presentation/widgets/quick_capture_sheet.dart';
+import '../../features/sync/presentation/widgets/sync_status_indicator.dart';
 import '../../features/vault/presentation/providers/vault_providers.dart';
 import '../routes.dart';
 
@@ -103,6 +104,7 @@ class MainAppBar extends ConsumerWidget implements PreferredSizeWidget {
     return AppBar(
       title: Text(title),
       actions: [
+        const SyncStatusIndicator(),
         IconButton(
           icon: const Icon(Icons.lock_outline),
           tooltip: 'Lock Vault',
