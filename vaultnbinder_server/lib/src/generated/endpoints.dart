@@ -13,18 +13,19 @@
 import 'package:serverpod/serverpod.dart' as _i1;
 import '../auth/email_idp_endpoint.dart' as _i2;
 import '../auth/jwt_refresh_endpoint.dart' as _i3;
-import '../endpoints/backup_endpoint.dart' as _i4;
-import '../endpoints/device_endpoint.dart' as _i5;
-import '../endpoints/sync_endpoint.dart' as _i6;
-import '../endpoints/vault_endpoint.dart' as _i7;
-import '../greetings/greeting_endpoint.dart' as _i8;
-import 'dart:typed_data' as _i9;
+import '../endpoints/auth_endpoint.dart' as _i4;
+import '../endpoints/backup_endpoint.dart' as _i5;
+import '../endpoints/device_endpoint.dart' as _i6;
+import '../endpoints/sync_endpoint.dart' as _i7;
+import '../endpoints/vault_endpoint.dart' as _i8;
+import '../greetings/greeting_endpoint.dart' as _i9;
+import 'dart:typed_data' as _i10;
 import 'package:vaultnbinder_server_server/src/generated/cipher_blob.dart'
-    as _i10;
-import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _i11;
-import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
+import 'package:serverpod_auth_idp_server/serverpod_auth_idp_server.dart'
     as _i12;
+import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
+    as _i13;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
@@ -42,31 +43,37 @@ class Endpoints extends _i1.EndpointDispatch {
           'jwtRefresh',
           null,
         ),
-      'backup': _i4.BackupEndpoint()
+      'auth': _i4.AuthEndpoint()
+        ..initialize(
+          server,
+          'auth',
+          null,
+        ),
+      'backup': _i5.BackupEndpoint()
         ..initialize(
           server,
           'backup',
           null,
         ),
-      'device': _i5.DeviceEndpoint()
+      'device': _i6.DeviceEndpoint()
         ..initialize(
           server,
           'device',
           null,
         ),
-      'sync': _i6.SyncEndpoint()
+      'sync': _i7.SyncEndpoint()
         ..initialize(
           server,
           'sync',
           null,
         ),
-      'vault': _i7.VaultEndpoint()
+      'vault': _i8.VaultEndpoint()
         ..initialize(
           server,
           'vault',
           null,
         ),
-      'greeting': _i8.GreetingEndpoint()
+      'greeting': _i9.GreetingEndpoint()
         ..initialize(
           server,
           'greeting',
@@ -267,6 +274,135 @@ class Endpoints extends _i1.EndpointDispatch {
         ),
       },
     );
+    connectors['auth'] = _i1.EndpointConnector(
+      name: 'auth',
+      endpoint: endpoints['auth']!,
+      methodConnectors: {
+        'requestChallenge': _i1.MethodConnector(
+          name: 'requestChallenge',
+          params: {
+            'vaultId': _i1.ParameterDescription(
+              name: 'vaultId',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+            'deviceId': _i1.ParameterDescription(
+              name: 'deviceId',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['auth'] as _i4.AuthEndpoint).requestChallenge(
+                    session,
+                    vaultId: params['vaultId'],
+                    deviceId: params['deviceId'],
+                  ),
+        ),
+        'verifyChallenge': _i1.MethodConnector(
+          name: 'verifyChallenge',
+          params: {
+            'vaultId': _i1.ParameterDescription(
+              name: 'vaultId',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+            'deviceId': _i1.ParameterDescription(
+              name: 'deviceId',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+            'challenge': _i1.ParameterDescription(
+              name: 'challenge',
+              type: _i1.getType<_i10.ByteData>(),
+              nullable: false,
+            ),
+            'signature': _i1.ParameterDescription(
+              name: 'signature',
+              type: _i1.getType<_i10.ByteData>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['auth'] as _i4.AuthEndpoint).verifyChallenge(
+                    session,
+                    vaultId: params['vaultId'],
+                    deviceId: params['deviceId'],
+                    challenge: params['challenge'],
+                    signature: params['signature'],
+                  ),
+        ),
+        'validateToken': _i1.MethodConnector(
+          name: 'validateToken',
+          params: {
+            'accessToken': _i1.ParameterDescription(
+              name: 'accessToken',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['auth'] as _i4.AuthEndpoint).validateToken(
+                session,
+                accessToken: params['accessToken'],
+              ),
+        ),
+        'revokeToken': _i1.MethodConnector(
+          name: 'revokeToken',
+          params: {
+            'accessToken': _i1.ParameterDescription(
+              name: 'accessToken',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['auth'] as _i4.AuthEndpoint).revokeToken(
+                session,
+                accessToken: params['accessToken'],
+              ),
+        ),
+        'revokeAllTokens': _i1.MethodConnector(
+          name: 'revokeAllTokens',
+          params: {
+            'vaultId': _i1.ParameterDescription(
+              name: 'vaultId',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+            'deviceId': _i1.ParameterDescription(
+              name: 'deviceId',
+              type: _i1.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _i1.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['auth'] as _i4.AuthEndpoint).revokeAllTokens(
+                    session,
+                    vaultId: params['vaultId'],
+                    deviceId: params['deviceId'],
+                  ),
+        ),
+      },
+    );
     connectors['backup'] = _i1.EndpointConnector(
       name: 'backup',
       endpoint: endpoints['backup']!,
@@ -291,7 +427,7 @@ class Endpoints extends _i1.EndpointDispatch {
             ),
             'encryptedData': _i1.ParameterDescription(
               name: 'encryptedData',
-              type: _i1.getType<_i9.ByteData>(),
+              type: _i1.getType<_i10.ByteData>(),
               nullable: false,
             ),
             'label': _i1.ParameterDescription(
@@ -305,7 +441,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['backup'] as _i4.BackupEndpoint).createBackup(
+                  (endpoints['backup'] as _i5.BackupEndpoint).createBackup(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -333,7 +469,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['backup'] as _i4.BackupEndpoint).listBackups(
+                  (endpoints['backup'] as _i5.BackupEndpoint).listBackups(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -362,7 +498,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['backup'] as _i4.BackupEndpoint).getBackup(
+              ) async => (endpoints['backup'] as _i5.BackupEndpoint).getBackup(
                 session,
                 vaultId: params['vaultId'],
                 deviceId: params['deviceId'],
@@ -393,7 +529,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['backup'] as _i4.BackupEndpoint).downloadBackup(
+                  (endpoints['backup'] as _i5.BackupEndpoint).downloadBackup(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -424,7 +560,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['backup'] as _i4.BackupEndpoint).deleteBackup(
+                  (endpoints['backup'] as _i5.BackupEndpoint).deleteBackup(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -450,7 +586,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['backup'] as _i4.BackupEndpoint).getBackupStats(
+                  (endpoints['backup'] as _i5.BackupEndpoint).getBackupStats(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -496,7 +632,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['device'] as _i5.DeviceEndpoint).registerDevice(
+                  (endpoints['device'] as _i6.DeviceEndpoint).registerDevice(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -534,7 +670,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['device'] as _i5.DeviceEndpoint).updateDevice(
+                  (endpoints['device'] as _i6.DeviceEndpoint).updateDevice(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -555,7 +691,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['device'] as _i5.DeviceEndpoint).getDevices(
+              ) async => (endpoints['device'] as _i6.DeviceEndpoint).getDevices(
                 session,
                 vaultId: params['vaultId'],
               ),
@@ -584,7 +720,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['device'] as _i5.DeviceEndpoint).deauthorizeDevice(
+                  (endpoints['device'] as _i6.DeviceEndpoint).deauthorizeDevice(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -615,7 +751,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['device'] as _i5.DeviceEndpoint).removeDevice(
+                  (endpoints['device'] as _i6.DeviceEndpoint).removeDevice(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -640,7 +776,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['device'] as _i5.DeviceEndpoint)
+              ) async => (endpoints['device'] as _i6.DeviceEndpoint)
                   .isDeviceAuthorized(
                     session,
                     vaultId: params['vaultId'],
@@ -686,7 +822,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['sync'] as _i6.SyncEndpoint).getChanges(
+              ) async => (endpoints['sync'] as _i7.SyncEndpoint).getChanges(
                 session,
                 vaultId: params['vaultId'],
                 deviceId: params['deviceId'],
@@ -710,7 +846,7 @@ class Endpoints extends _i1.EndpointDispatch {
             ),
             'blobs': _i1.ParameterDescription(
               name: 'blobs',
-              type: _i1.getType<List<_i10.CipherBlob>>(),
+              type: _i1.getType<List<_i11.CipherBlob>>(),
               nullable: false,
             ),
           },
@@ -718,7 +854,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['sync'] as _i6.SyncEndpoint).pushChanges(
+              ) async => (endpoints['sync'] as _i7.SyncEndpoint).pushChanges(
                 session,
                 vaultId: params['vaultId'],
                 deviceId: params['deviceId'],
@@ -748,7 +884,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['sync'] as _i6.SyncEndpoint).getBlobs(
+              ) async => (endpoints['sync'] as _i7.SyncEndpoint).getBlobs(
                 session,
                 vaultId: params['vaultId'],
                 deviceId: params['deviceId'],
@@ -778,7 +914,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['sync'] as _i6.SyncEndpoint).deleteBlobs(
+              ) async => (endpoints['sync'] as _i7.SyncEndpoint).deleteBlobs(
                 session,
                 vaultId: params['vaultId'],
                 deviceId: params['deviceId'],
@@ -799,32 +935,38 @@ class Endpoints extends _i1.EndpointDispatch {
               type: _i1.getType<String>(),
               nullable: false,
             ),
-            'email': _i1.ParameterDescription(
-              name: 'email',
-              type: _i1.getType<String>(),
-              nullable: false,
-            ),
             'keySalt': _i1.ParameterDescription(
               name: 'keySalt',
-              type: _i1.getType<_i9.ByteData>(),
+              type: _i1.getType<_i10.ByteData>(),
               nullable: false,
             ),
             'keyVerification': _i1.ParameterDescription(
               name: 'keyVerification',
-              type: _i1.getType<_i9.ByteData>(),
+              type: _i1.getType<_i10.ByteData>(),
               nullable: false,
+            ),
+            'publicKey': _i1.ParameterDescription(
+              name: 'publicKey',
+              type: _i1.getType<_i10.ByteData>(),
+              nullable: false,
+            ),
+            'email': _i1.ParameterDescription(
+              name: 'email',
+              type: _i1.getType<String?>(),
+              nullable: true,
             ),
           },
           call:
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['vault'] as _i7.VaultEndpoint).createVault(
+              ) async => (endpoints['vault'] as _i8.VaultEndpoint).createVault(
                 session,
                 vaultId: params['vaultId'],
-                email: params['email'],
                 keySalt: params['keySalt'],
                 keyVerification: params['keyVerification'],
+                publicKey: params['publicKey'],
+                email: params['email'],
               ),
         ),
         'getVault': _i1.MethodConnector(
@@ -840,7 +982,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['vault'] as _i7.VaultEndpoint).getVault(
+              ) async => (endpoints['vault'] as _i8.VaultEndpoint).getVault(
                 session,
                 vaultId: params['vaultId'],
               ),
@@ -859,7 +1001,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['vault'] as _i7.VaultEndpoint).getVaultByEmail(
+                  (endpoints['vault'] as _i8.VaultEndpoint).getVaultByEmail(
                     session,
                     email: params['email'],
                   ),
@@ -879,12 +1021,12 @@ class Endpoints extends _i1.EndpointDispatch {
             ),
             'keySalt': _i1.ParameterDescription(
               name: 'keySalt',
-              type: _i1.getType<_i9.ByteData>(),
+              type: _i1.getType<_i10.ByteData>(),
               nullable: false,
             ),
             'keyVerification': _i1.ParameterDescription(
               name: 'keyVerification',
-              type: _i1.getType<_i9.ByteData>(),
+              type: _i1.getType<_i10.ByteData>(),
               nullable: false,
             ),
           },
@@ -892,7 +1034,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['vault'] as _i7.VaultEndpoint)
+              ) async => (endpoints['vault'] as _i8.VaultEndpoint)
                   .updateKeyVerification(
                     session,
                     vaultId: params['vaultId'],
@@ -920,7 +1062,7 @@ class Endpoints extends _i1.EndpointDispatch {
                 _i1.Session session,
                 Map<String, dynamic> params,
               ) async =>
-                  (endpoints['vault'] as _i7.VaultEndpoint).deactivateVault(
+                  (endpoints['vault'] as _i8.VaultEndpoint).deactivateVault(
                     session,
                     vaultId: params['vaultId'],
                     deviceId: params['deviceId'],
@@ -939,7 +1081,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['vault'] as _i7.VaultEndpoint).vaultExists(
+              ) async => (endpoints['vault'] as _i8.VaultEndpoint).vaultExists(
                 session,
                 vaultId: params['vaultId'],
               ),
@@ -957,7 +1099,7 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['vault'] as _i7.VaultEndpoint).touchVault(
+              ) async => (endpoints['vault'] as _i8.VaultEndpoint).touchVault(
                 session,
                 vaultId: params['vaultId'],
               ),
@@ -981,16 +1123,16 @@ class Endpoints extends _i1.EndpointDispatch {
               (
                 _i1.Session session,
                 Map<String, dynamic> params,
-              ) async => (endpoints['greeting'] as _i8.GreetingEndpoint).hello(
+              ) async => (endpoints['greeting'] as _i9.GreetingEndpoint).hello(
                 session,
                 params['name'],
               ),
         ),
       },
     );
-    modules['serverpod_auth_idp'] = _i11.Endpoints()
+    modules['serverpod_auth_idp'] = _i12.Endpoints()
       ..initializeEndpoints(server);
-    modules['serverpod_auth_core'] = _i12.Endpoints()
+    modules['serverpod_auth_core'] = _i13.Endpoints()
       ..initializeEndpoints(server);
   }
 }

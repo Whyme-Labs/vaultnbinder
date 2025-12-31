@@ -9,6 +9,8 @@ environment:
 dependencies:
   serverpod: 3.1.1
   serverpod_auth_idp_server: 3.1.1
+  ed25519_edwards: ^0.3.1    # Ed25519 signature verification
+  crypto: ^3.0.3             # For secure random and hashing
 
 dev_dependencies:
   lints: '>=3.0.0 <7.0.0'

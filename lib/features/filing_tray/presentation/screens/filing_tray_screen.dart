@@ -364,7 +364,7 @@ class FilingTrayScreen extends ConsumerWidget {
   Widget _buildUnfiledCardsTab(
     BuildContext context,
     WidgetRef ref,
-    AsyncValue<List<dynamic>> cardsAsync,
+    AsyncValue<List<CardModel>> cardsAsync,
   ) {
     final theme = Theme.of(context);
 
@@ -477,7 +477,7 @@ class FilingTrayScreen extends ConsumerWidget {
   void _showManualFilingSheet(
     BuildContext context,
     WidgetRef ref,
-    dynamic card,
+    CardModel card,
   ) {
     showModalBottomSheet(
       context: context,
@@ -523,22 +523,6 @@ class FilingTrayScreen extends ConsumerWidget {
     );
   }
 }
-
-/// Provider for unfiled cards (cards not linked to any record).
-final unfiledCardsProvider = FutureProvider((ref) async {
-  final allCards = await ref.watch(allCardsProvider.future);
-  final recordRepository = ref.watch(recordRepositoryProvider);
-
-  final unfiledCards = <dynamic>[];
-  for (final card in allCards) {
-    final linkedRecords = await recordRepository.getRecordsLinkedToCard(card.id);
-    if (linkedRecords.isEmpty) {
-      unfiledCards.add(card);
-    }
-  }
-
-  return unfiledCards;
-});
 
 /// Dialog for accepting a suggestion.
 class _AcceptSuggestionDialog extends ConsumerWidget {

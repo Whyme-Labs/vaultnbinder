@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../entities/vault.dart';
 
 /// Repository for vault operations.
@@ -22,6 +24,16 @@ abstract class VaultRepository {
     bool enableBiometrics = false,
   });
 
+  /// Create a new vault from a seed phrase (mnemonic).
+  ///
+  /// Derives all keys from the seed phrase and creates the vault.
+  /// This is the recommended way to create vaults for multi-device sync.
+  Future<VaultCreationResult> createVaultFromSeed({
+    required String mnemonic,
+    required String passcode,
+    bool enableBiometrics = false,
+  });
+
   /// Unlock an existing vault with passcode.
   Future<VaultUnlockResult> unlockVault({
     required String passcode,
@@ -37,6 +49,9 @@ abstract class VaultRepository {
 
   /// Check if the vault is currently unlocked.
   Future<bool> isUnlocked();
+
+  /// Get the stored VRK if vault is unlocked.
+  Future<Uint8List?> getStoredVaultRootKey();
 
   /// Change the vault passcode.
   ///

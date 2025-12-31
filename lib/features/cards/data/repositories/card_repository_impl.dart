@@ -104,11 +104,13 @@ class CardRepositoryImpl implements CardRepository {
         updatedAt: now,
       ));
     } else {
-      // Default position
+      // Calculate smart position based on existing cards
+      final smartPosition = await _calculateSmartPosition();
       await _cardsDao.upsertCanvasPosition(CanvasPositionsCompanion.insert(
         cardId: id,
-        positionX: const Value(50),
-        positionY: const Value(50),
+        positionX: Value(smartPosition.x),
+        positionY: Value(smartPosition.y),
+        zIndex: Value(smartPosition.zIndex),
         updatedAt: now,
       ));
     }
@@ -218,6 +220,60 @@ class CardRepositoryImpl implements CardRepository {
   // ============================================================
   // PRIVATE HELPERS
   // ============================================================
+
+  /// Calculate a smart position for a new card based on existing cards.
+  /// Uses a cascading grid pattern to avoid overlap.
+  Future<({double x, double y, int zIndex})> _calculateSmartPosition() async {
+    final existingPositions = await _cardsDao.getAllCanvasPositions();
+
+    if (existingPositions.isEmpty) {
+      // First card - place at initial position
+      return (x: 50.0, y: 50.0, zIndex: 0);
+    }
+
+    // Configuration for card layout
+    const double cardWidth = 200.0;
+    const double cardHeight = 150.0;
+    const double horizontalGap = 30.0;
+    const double verticalGap = 30.0;
+    const double startX = 50.0;
+    const double startY = 50.0;
+    const double maxY = 800.0; // Reset to new column after this Y
+
+    // Find the highest z-index
+    int maxZIndex = 0;
+    for (final pos in existingPositions) {
+      if (pos.zIndex > maxZIndex) {
+        maxZIndex = pos.zIndex;
+      }
+    }
+
+    // Create a set of occupied grid cells for quick lookup
+    final occupiedCells = <String>{};
+    for (final pos in existingPositions) {
+      // Calculate which grid cell this card occupies
+      final cellX = ((pos.positionX - startX) / (cardWidth + horizontalGap)).floor();
+      final cellY = ((pos.positionY - startY) / (cardHeight + verticalGap)).floor();
+      occupiedCells.add('$cellX,$cellY');
+    }
+
+    // Find the first empty cell using a cascading pattern
+    int col = 0;
+    int row = 0;
+    while (occupiedCells.contains('$col,$row')) {
+      row++;
+      if (startY + row * (cardHeight + verticalGap) > maxY) {
+        // Start new column
+        row = 0;
+        col++;
+      }
+    }
+
+    final x = startX + col * (cardWidth + horizontalGap);
+    final y = startY + row * (cardHeight + verticalGap);
+
+    return (x: x, y: y, zIndex: maxZIndex + 1);
+  }
 
   Future<CardModel> _decryptCard(Card card) async {
     // Decrypt DEK

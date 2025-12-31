@@ -17,19 +17,21 @@ import 'package:serverpod/serverpod.dart' as _i2;
 import 'dart:async' as _i3;
 import 'package:serverpod_auth_core_server/serverpod_auth_core_server.dart'
     as _i4;
-import 'package:vaultnbinder_server_server/src/generated/cloud_backup.dart'
+import 'package:vaultnbinder_server_server/src/generated/auth_challenge.dart'
     as _i5;
 import 'dart:typed_data' as _i6;
-import 'package:vaultnbinder_server_server/src/generated/device.dart' as _i7;
+import 'package:vaultnbinder_server_server/src/generated/cloud_backup.dart'
+    as _i7;
+import 'package:vaultnbinder_server_server/src/generated/device.dart' as _i8;
 import 'package:vaultnbinder_server_server/src/generated/sync_response.dart'
-    as _i8;
-import 'package:vaultnbinder_server_server/src/generated/sync_result.dart'
     as _i9;
-import 'package:vaultnbinder_server_server/src/generated/cipher_blob.dart'
+import 'package:vaultnbinder_server_server/src/generated/sync_result.dart'
     as _i10;
-import 'package:vaultnbinder_server_server/src/generated/vault.dart' as _i11;
+import 'package:vaultnbinder_server_server/src/generated/cipher_blob.dart'
+    as _i11;
+import 'package:vaultnbinder_server_server/src/generated/vault.dart' as _i12;
 import 'package:vaultnbinder_server_server/src/generated/greetings/greeting.dart'
-    as _i12;
+    as _i13;
 import 'package:vaultnbinder_server_server/src/generated/protocol.dart';
 import 'package:vaultnbinder_server_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -141,6 +143,8 @@ class TestEndpoints {
 
   late final _JwtRefreshEndpoint jwtRefresh;
 
+  late final _AuthEndpoint auth;
+
   late final _BackupEndpoint backup;
 
   late final _DeviceEndpoint device;
@@ -164,6 +168,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     jwtRefresh = _JwtRefreshEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    auth = _AuthEndpoint(
       endpoints,
       serializationManager,
     );
@@ -480,6 +488,188 @@ class _JwtRefreshEndpoint {
   }
 }
 
+class _AuthEndpoint {
+  _AuthEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _i2.EndpointDispatch _endpointDispatch;
+
+  final _i2.SerializationManager _serializationManager;
+
+  _i3.Future<_i5.AuthChallenge> requestChallenge(
+    _i1.TestSessionBuilder sessionBuilder, {
+    required String vaultId,
+    required String deviceId,
+  }) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auth',
+            method: 'requestChallenge',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auth',
+          methodName: 'requestChallenge',
+          parameters: _i1.testObjectToJson({
+            'vaultId': vaultId,
+            'deviceId': deviceId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _i3.Future<_i5.AuthChallenge>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<Map<String, dynamic>> verifyChallenge(
+    _i1.TestSessionBuilder sessionBuilder, {
+    required String vaultId,
+    required String deviceId,
+    required _i6.ByteData challenge,
+    required _i6.ByteData signature,
+  }) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auth',
+            method: 'verifyChallenge',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auth',
+          methodName: 'verifyChallenge',
+          parameters: _i1.testObjectToJson({
+            'vaultId': vaultId,
+            'deviceId': deviceId,
+            'challenge': challenge,
+            'signature': signature,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _i3.Future<Map<String, dynamic>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<Map<String, String>> validateToken(
+    _i1.TestSessionBuilder sessionBuilder, {
+    required String accessToken,
+  }) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auth',
+            method: 'validateToken',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auth',
+          methodName: 'validateToken',
+          parameters: _i1.testObjectToJson({'accessToken': accessToken}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _i3.Future<Map<String, String>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<bool> revokeToken(
+    _i1.TestSessionBuilder sessionBuilder, {
+    required String accessToken,
+  }) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auth',
+            method: 'revokeToken',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auth',
+          methodName: 'revokeToken',
+          parameters: _i1.testObjectToJson({'accessToken': accessToken}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _i3.Future<bool>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<int> revokeAllTokens(
+    _i1.TestSessionBuilder sessionBuilder, {
+    required String vaultId,
+    String? deviceId,
+  }) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auth',
+            method: 'revokeAllTokens',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auth',
+          methodName: 'revokeAllTokens',
+          parameters: _i1.testObjectToJson({
+            'vaultId': vaultId,
+            'deviceId': deviceId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _i3.Future<int>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
 class _BackupEndpoint {
   _BackupEndpoint(
     this._endpointDispatch,
@@ -490,7 +680,7 @@ class _BackupEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<_i5.CloudBackup> createBackup(
+  _i3.Future<_i7.CloudBackup> createBackup(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -523,7 +713,7 @@ class _BackupEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i5.CloudBackup>);
+                as _i3.Future<_i7.CloudBackup>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -531,7 +721,7 @@ class _BackupEndpoint {
     });
   }
 
-  _i3.Future<List<_i5.CloudBackup>> listBackups(
+  _i3.Future<List<_i7.CloudBackup>> listBackups(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -558,7 +748,7 @@ class _BackupEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<List<_i5.CloudBackup>>);
+                as _i3.Future<List<_i7.CloudBackup>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -566,7 +756,7 @@ class _BackupEndpoint {
     });
   }
 
-  _i3.Future<_i5.CloudBackup?> getBackup(
+  _i3.Future<_i7.CloudBackup?> getBackup(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -595,7 +785,7 @@ class _BackupEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i5.CloudBackup?>);
+                as _i3.Future<_i7.CloudBackup?>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -723,7 +913,7 @@ class _DeviceEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<_i7.Device> registerDevice(
+  _i3.Future<_i8.Device> registerDevice(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -756,7 +946,7 @@ class _DeviceEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i7.Device>);
+                as _i3.Future<_i8.Device>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -764,7 +954,7 @@ class _DeviceEndpoint {
     });
   }
 
-  _i3.Future<_i7.Device> updateDevice(
+  _i3.Future<_i8.Device> updateDevice(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -795,7 +985,7 @@ class _DeviceEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i7.Device>);
+                as _i3.Future<_i8.Device>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -803,7 +993,7 @@ class _DeviceEndpoint {
     });
   }
 
-  _i3.Future<List<_i7.Device>> getDevices(
+  _i3.Future<List<_i8.Device>> getDevices(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
   }) async {
@@ -826,7 +1016,7 @@ class _DeviceEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<List<_i7.Device>>);
+                as _i3.Future<List<_i8.Device>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -954,7 +1144,7 @@ class _SyncEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<_i8.SyncResponse> getChanges(
+  _i3.Future<_i9.SyncResponse> getChanges(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -987,7 +1177,7 @@ class _SyncEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i8.SyncResponse>);
+                as _i3.Future<_i9.SyncResponse>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -995,11 +1185,11 @@ class _SyncEndpoint {
     });
   }
 
-  _i3.Future<_i9.SyncResult> pushChanges(
+  _i3.Future<_i10.SyncResult> pushChanges(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
-    required List<_i10.CipherBlob> blobs,
+    required List<_i11.CipherBlob> blobs,
   }) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -1024,7 +1214,7 @@ class _SyncEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i9.SyncResult>);
+                as _i3.Future<_i10.SyncResult>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1032,7 +1222,7 @@ class _SyncEndpoint {
     });
   }
 
-  _i3.Future<List<_i10.CipherBlob>> getBlobs(
+  _i3.Future<List<_i11.CipherBlob>> getBlobs(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
     required String deviceId,
@@ -1061,7 +1251,7 @@ class _SyncEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<List<_i10.CipherBlob>>);
+                as _i3.Future<List<_i11.CipherBlob>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1117,12 +1307,13 @@ class _VaultEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<_i11.Vault> createVault(
+  _i3.Future<_i12.Vault> createVault(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
-    required String email,
     required _i6.ByteData keySalt,
     required _i6.ByteData keyVerification,
+    required _i6.ByteData publicKey,
+    String? email,
   }) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -1137,9 +1328,10 @@ class _VaultEndpoint {
           methodName: 'createVault',
           parameters: _i1.testObjectToJson({
             'vaultId': vaultId,
-            'email': email,
             'keySalt': keySalt,
             'keyVerification': keyVerification,
+            'publicKey': publicKey,
+            'email': email,
           }),
           serializationManager: _serializationManager,
         );
@@ -1148,7 +1340,7 @@ class _VaultEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i11.Vault>);
+                as _i3.Future<_i12.Vault>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1156,7 +1348,7 @@ class _VaultEndpoint {
     });
   }
 
-  _i3.Future<_i11.Vault?> getVault(
+  _i3.Future<_i12.Vault?> getVault(
     _i1.TestSessionBuilder sessionBuilder, {
     required String vaultId,
   }) async {
@@ -1179,7 +1371,7 @@ class _VaultEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i11.Vault?>);
+                as _i3.Future<_i12.Vault?>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1187,7 +1379,7 @@ class _VaultEndpoint {
     });
   }
 
-  _i3.Future<_i11.Vault?> getVaultByEmail(
+  _i3.Future<_i12.Vault?> getVaultByEmail(
     _i1.TestSessionBuilder sessionBuilder, {
     required String email,
   }) async {
@@ -1210,7 +1402,7 @@ class _VaultEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i11.Vault?>);
+                as _i3.Future<_i12.Vault?>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1365,7 +1557,7 @@ class _GreetingEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<_i12.Greeting> hello(
+  _i3.Future<_i13.Greeting> hello(
     _i1.TestSessionBuilder sessionBuilder,
     String name,
   ) async {
@@ -1388,7 +1580,7 @@ class _GreetingEndpoint {
                   _localUniqueSession,
                   _localCallContext.arguments,
                 )
-                as _i3.Future<_i12.Greeting>);
+                as _i3.Future<_i13.Greeting>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

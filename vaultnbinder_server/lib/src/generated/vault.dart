@@ -19,7 +19,8 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
   Vault._({
     this.id,
     required this.vaultId,
-    required this.email,
+    this.publicKey,
+    this.email,
     required this.keySalt,
     required this.keyVerification,
     required this.createdAt,
@@ -30,7 +31,8 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
   factory Vault({
     int? id,
     required String vaultId,
-    required String email,
+    _i2.ByteData? publicKey,
+    String? email,
     required _i2.ByteData keySalt,
     required _i2.ByteData keyVerification,
     required DateTime createdAt,
@@ -42,7 +44,10 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
     return Vault(
       id: jsonSerialization['id'] as int?,
       vaultId: jsonSerialization['vaultId'] as String,
-      email: jsonSerialization['email'] as String,
+      publicKey: jsonSerialization['publicKey'] == null
+          ? null
+          : _i1.ByteDataJsonExtension.fromJson(jsonSerialization['publicKey']),
+      email: jsonSerialization['email'] as String?,
       keySalt: _i1.ByteDataJsonExtension.fromJson(jsonSerialization['keySalt']),
       keyVerification: _i1.ByteDataJsonExtension.fromJson(
         jsonSerialization['keyVerification'],
@@ -64,11 +69,14 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
   @override
   int? id;
 
-  /// Unique identifier for the vault (UUID)
+  /// Unique identifier for the vault (derived from seed phrase)
   String vaultId;
 
-  /// User email for account recovery
-  String email;
+  /// Ed25519 public key for challenge-response auth
+  _i2.ByteData? publicKey;
+
+  /// User email for account recovery (optional)
+  String? email;
 
   /// Salt used for key derivation (stored for recovery)
   _i2.ByteData keySalt;
@@ -94,6 +102,7 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
   Vault copyWith({
     int? id,
     String? vaultId,
+    _i2.ByteData? publicKey,
     String? email,
     _i2.ByteData? keySalt,
     _i2.ByteData? keyVerification,
@@ -107,7 +116,8 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
       '__className__': 'Vault',
       if (id != null) 'id': id,
       'vaultId': vaultId,
-      'email': email,
+      if (publicKey != null) 'publicKey': publicKey?.toJson(),
+      if (email != null) 'email': email,
       'keySalt': keySalt.toJson(),
       'keyVerification': keyVerification.toJson(),
       'createdAt': createdAt.toJson(),
@@ -122,7 +132,8 @@ abstract class Vault implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
       '__className__': 'Vault',
       if (id != null) 'id': id,
       'vaultId': vaultId,
-      'email': email,
+      if (publicKey != null) 'publicKey': publicKey?.toJson(),
+      if (email != null) 'email': email,
       'keySalt': keySalt.toJson(),
       'keyVerification': keyVerification.toJson(),
       'createdAt': createdAt.toJson(),
@@ -167,7 +178,8 @@ class _VaultImpl extends Vault {
   _VaultImpl({
     int? id,
     required String vaultId,
-    required String email,
+    _i2.ByteData? publicKey,
+    String? email,
     required _i2.ByteData keySalt,
     required _i2.ByteData keyVerification,
     required DateTime createdAt,
@@ -176,6 +188,7 @@ class _VaultImpl extends Vault {
   }) : super._(
          id: id,
          vaultId: vaultId,
+         publicKey: publicKey,
          email: email,
          keySalt: keySalt,
          keyVerification: keyVerification,
@@ -191,7 +204,8 @@ class _VaultImpl extends Vault {
   Vault copyWith({
     Object? id = _Undefined,
     String? vaultId,
-    String? email,
+    Object? publicKey = _Undefined,
+    Object? email = _Undefined,
     _i2.ByteData? keySalt,
     _i2.ByteData? keyVerification,
     DateTime? createdAt,
@@ -201,7 +215,10 @@ class _VaultImpl extends Vault {
     return Vault(
       id: id is int? ? id : this.id,
       vaultId: vaultId ?? this.vaultId,
-      email: email ?? this.email,
+      publicKey: publicKey is _i2.ByteData?
+          ? publicKey
+          : this.publicKey?.clone(),
+      email: email is String? ? email : this.email,
       keySalt: keySalt ?? this.keySalt.clone(),
       keyVerification: keyVerification ?? this.keyVerification.clone(),
       createdAt: createdAt ?? this.createdAt,
@@ -219,7 +236,13 @@ class VaultUpdateTable extends _i1.UpdateTable<VaultTable> {
     value,
   );
 
-  _i1.ColumnValue<String, String> email(String value) => _i1.ColumnValue(
+  _i1.ColumnValue<_i2.ByteData, _i2.ByteData> publicKey(_i2.ByteData? value) =>
+      _i1.ColumnValue(
+        table.publicKey,
+        value,
+      );
+
+  _i1.ColumnValue<String, String> email(String? value) => _i1.ColumnValue(
     table.email,
     value,
   );
@@ -262,6 +285,10 @@ class VaultTable extends _i1.Table<int?> {
       'vaultId',
       this,
     );
+    publicKey = _i1.ColumnByteData(
+      'publicKey',
+      this,
+    );
     email = _i1.ColumnString(
       'email',
       this,
@@ -291,10 +318,13 @@ class VaultTable extends _i1.Table<int?> {
 
   late final VaultUpdateTable updateTable;
 
-  /// Unique identifier for the vault (UUID)
+  /// Unique identifier for the vault (derived from seed phrase)
   late final _i1.ColumnString vaultId;
 
-  /// User email for account recovery
+  /// Ed25519 public key for challenge-response auth
+  late final _i1.ColumnByteData publicKey;
+
+  /// User email for account recovery (optional)
   late final _i1.ColumnString email;
 
   /// Salt used for key derivation (stored for recovery)
@@ -316,6 +346,7 @@ class VaultTable extends _i1.Table<int?> {
   List<_i1.Column> get columns => [
     id,
     vaultId,
+    publicKey,
     email,
     keySalt,
     keyVerification,

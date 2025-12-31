@@ -1,0 +1,25 @@
+### Represents an issued authentication token.
+### Used to track active sessions and enable token revocation.
+class: AuthToken
+table: auth_token
+fields:
+  ### The vault this token belongs to
+  vaultId: String
+  ### The device this token was issued to
+  deviceId: String
+  ### The token hash (we don't store the actual token)
+  tokenHash: String
+  ### When the token expires
+  expiresAt: DateTime
+  ### Whether the token has been revoked
+  isRevoked: bool, default=false
+  ### When the token was issued
+  issuedAt: DateTime
+indexes:
+  auth_token_vault_device_idx:
+    fields: vaultId, deviceId
+  auth_token_hash_idx:
+    fields: tokenHash
+    unique: true
+  auth_token_expires_idx:
+    fields: expiresAt

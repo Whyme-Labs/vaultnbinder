@@ -1,0 +1,41 @@
+### Tracks vault usage, limits, and subscription status.
+### Separate from Vault to keep auth data and billing data decoupled.
+class: VaultAccount
+table: vault_account
+fields:
+  ### Reference to the vault
+  vaultId: String
+  ### Subscription tier (free, pro, team)
+  tier: String, default='free'
+  ### Current storage used in bytes
+  storageUsedBytes: int, default=0
+  ### Number of encrypted blobs stored
+  blobCount: int, default=0
+  ### Number of registered devices
+  deviceCount: int, default=0
+  ### Maximum storage allowed (based on tier)
+  maxStorageBytes: int, default=104857600
+  ### Maximum devices allowed (based on tier)
+  maxDevices: int, default=2
+  ### Maximum blobs allowed per day (rate limit)
+  maxBlobsPerDay: int, default=100
+  ### Billing email (optional, for receipts)
+  billingEmail: String?
+  ### Stripe customer ID (optional)
+  stripeCustomerId: String?
+  ### Stripe subscription ID (optional)
+  stripeSubscriptionId: String?
+  ### When subscription expires (null = no expiry for free tier)
+  subscriptionExpiresAt: DateTime?
+  ### When the account was created
+  createdAt: DateTime
+  ### Last activity timestamp
+  lastActiveAt: DateTime
+indexes:
+  vault_account_vault_id_unique_idx:
+    fields: vaultId
+    unique: true
+  vault_account_tier_idx:
+    fields: tier
+  vault_account_stripe_customer_idx:
+    fields: stripeCustomerId

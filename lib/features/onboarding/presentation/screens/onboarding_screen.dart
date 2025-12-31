@@ -191,9 +191,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  void _completeOnboarding() {
-    ref.read(onboardingCompleteProvider.notifier).markComplete();
-    context.go(Routes.setup);
+  Future<void> _completeOnboarding() async {
+    await ref.read(onboardingCompleteProvider.notifier).markComplete();
+    if (mounted) {
+      context.go(Routes.setup);
+    }
   }
 }
 

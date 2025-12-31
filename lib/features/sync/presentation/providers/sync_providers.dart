@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../database/database.dart';
@@ -10,6 +11,7 @@ import '../../../../database/providers/database_providers.dart';
 import '../../../../encryption/providers/crypto_providers.dart';
 import '../../../vault/domain/entities/vault.dart';
 import '../../../vault/presentation/providers/vault_providers.dart';
+import '../../data/services/auth_service.dart';
 import '../../data/services/offline_queue_service.dart';
 import '../../data/services/sync_orchestrator.dart';
 import '../../data/services/sync_service.dart';
@@ -68,6 +70,19 @@ SyncService syncService(Ref ref) {
 
   return SyncService(
     cryptoService: cryptoService,
+    serverUrl: config.serverUrl,
+  );
+}
+
+/// Provider for AuthService.
+@riverpod
+AuthService authService(Ref ref) {
+  final seedPhraseService = ref.watch(seedPhraseServiceProvider);
+  final config = ref.watch(syncConfigNotifierProvider);
+
+  return AuthService(
+    seedPhraseService: seedPhraseService,
+    secureStorage: const FlutterSecureStorage(),
     serverUrl: config.serverUrl,
   );
 }

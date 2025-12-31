@@ -21,39 +21,66 @@ import '../features/life_log/presentation/screens/life_log_screen.dart';
 import '../features/search/presentation/screens/search_screen.dart';
 import '../features/vault/domain/entities/vault.dart';
 import '../features/vault/presentation/providers/vault_providers.dart';
-import '../features/vault/presentation/screens/vault_setup_screen.dart';
+import '../features/vault/presentation/screens/new_vault_setup_screen.dart';
+import '../features/vault/presentation/screens/restore_vault_screen.dart';
 import '../features/vault/presentation/screens/vault_unlock_screen.dart';
 import 'routes.dart';
 import 'shell/main_shell.dart';
 
 /// Provider for the GoRouter instance.
+/// Uses a single instance with refreshListenable to re-evaluate redirects.
 final routerProvider = Provider<GoRouter>((ref) {
-  final vaultState = ref.watch(vaultStateProvider);
-  final showOnboarding = ref.watch(showOnboardingProvider);
+  final refreshNotifier = _VaultStateRefreshNotifier(ref);
 
-  return GoRouter(
+  final router = GoRouter(
     debugLogDiagnostics: true,
     initialLocation: Routes.canvas,
-    refreshListenable: _VaultStateRefreshNotifier(ref),
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      // Read current state inside redirect to get fresh values
+      final vaultState = ref.read(vaultStateProvider);
+      final showOnboarding = ref.read(showOnboardingProvider);
       final currentPath = state.matchedLocation;
+
+      debugPrint('Router: redirect - path=$currentPath, vaultState=$vaultState');
+
+      // While vault state is still initializing, stay on setup/unlock screens
+      // or redirect there to prevent accessing protected routes
+      if (vaultState is VaultStateInitial) {
+        // Allow staying on safe screens during initialization
+        if (currentPath == Routes.onboarding ||
+            currentPath == Routes.setup ||
+            currentPath == Routes.restore ||
+            currentPath == Routes.unlock) {
+          debugPrint('Router: VaultStateInitial, staying on $currentPath');
+          return null;
+        }
+        // Redirect to setup (will re-evaluate once vault state loads)
+        debugPrint('Router: VaultStateInitial, redirecting to setup');
+        return Routes.setup;
+      }
 
       // Check onboarding first for new users
       if (showOnboarding && vaultState is VaultStateNeedsSetup) {
+        debugPrint('Router: Showing onboarding');
         return currentPath == Routes.onboarding ? null : Routes.onboarding;
       }
 
       // Handle vault state transitions
-      return switch (vaultState) {
-        VaultStateInitial() => null, // Still loading
+      final result = switch (vaultState) {
+        VaultStateInitial() => Routes.setup, // Shouldn't reach here, but safe fallback
         VaultStateNeedsSetup() =>
-          currentPath == Routes.setup ? null : Routes.setup,
+          (currentPath == Routes.setup || currentPath == Routes.restore)
+              ? null
+              : Routes.setup,
         VaultStateLocked() =>
           currentPath == Routes.unlock ? null : Routes.unlock,
         VaultStateUnlocking() => null, // Stay on current page
         VaultStateUnlocked() => _handleUnlockedRedirect(currentPath),
         VaultStateError() => null, // Stay on current page to show error
       };
+      debugPrint('Router: Redirect result=$result');
+      return result;
     },
     routes: [
       // Onboarding
@@ -67,7 +94,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.setup,
         name: 'setup',
-        builder: (context, state) => const VaultSetupScreen(),
+        builder: (context, state) => const NewVaultSetupScreen(),
+      ),
+      GoRoute(
+        path: Routes.restore,
+        name: 'restore',
+        builder: (context, state) => const RestoreVaultScreen(),
       ),
       GoRoute(
         path: Routes.unlock,
@@ -224,12 +256,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
     errorBuilder: (context, state) => ErrorScreen(error: state.error),
   );
+
+  return router;
 });
 
 /// Handle redirect when vault is unlocked.
 String? _handleUnlockedRedirect(String currentPath) {
-  // If on setup, unlock, or onboarding, redirect to canvas
+  // If on setup, restore, unlock, or onboarding, redirect to canvas
   if (currentPath == Routes.setup ||
+      currentPath == Routes.restore ||
       currentPath == Routes.unlock ||
       currentPath == Routes.onboarding) {
     return Routes.canvas;
@@ -240,7 +275,12 @@ String? _handleUnlockedRedirect(String currentPath) {
 /// Notifier to refresh router when vault state changes.
 class _VaultStateRefreshNotifier extends ChangeNotifier {
   _VaultStateRefreshNotifier(this._ref) {
-    _ref.listen(vaultStateProvider, (_, __) {
+    _ref.listen(vaultStateProvider, (previous, next) {
+      debugPrint('Router: VaultState changed from $previous to $next - triggering refresh');
+      notifyListeners();
+    });
+    _ref.listen(showOnboardingProvider, (previous, next) {
+      debugPrint('Router: showOnboarding changed from $previous to $next - triggering refresh');
       notifyListeners();
     });
   }

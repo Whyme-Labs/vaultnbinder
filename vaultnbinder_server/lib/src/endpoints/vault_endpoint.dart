@@ -13,12 +13,14 @@ class VaultEndpoint extends Endpoint {
   /// The client must provide:
   /// - keySalt: Random salt used for Argon2id key derivation
   /// - keyVerification: Hash of VRK for password verification
+  /// - publicKey: Ed25519 public key for challenge-response auth
   Future<Vault> createVault(
     Session session, {
     required String vaultId,
-    required String email,
     required ByteData keySalt,
     required ByteData keyVerification,
+    required ByteData publicKey,
+    String? email,
   }) async {
     // Check if vault already exists
     final existing = await Vault.db.findFirstRow(
@@ -37,6 +39,7 @@ class VaultEndpoint extends Endpoint {
 
     final vault = Vault(
       vaultId: vaultId,
+      publicKey: publicKey,
       email: email,
       keySalt: keySalt,
       keyVerification: keyVerification,
@@ -46,6 +49,23 @@ class VaultEndpoint extends Endpoint {
     );
 
     await Vault.db.insertRow(session, vault);
+
+    // Create VaultAccount for usage tracking
+    final account = VaultAccount(
+      vaultId: vaultId,
+      tier: 'free',
+      storageUsedBytes: 0,
+      blobCount: 0,
+      deviceCount: 0,
+      maxStorageBytes: 104857600, // 100 MB for free tier
+      maxDevices: 2,
+      maxBlobsPerDay: 100,
+      createdAt: now,
+      lastActiveAt: now,
+    );
+
+    await VaultAccount.db.insertRow(session, account);
+
     return vault;
   }
 

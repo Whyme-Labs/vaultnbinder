@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:vaultnbinder_client/vaultnbinder_client.dart';
+import 'package:vaultnbinder_client/vaultnbinder_server_client.dart';
 
 import '../../../../database/database.dart';
 import '../../../../encryption/data/services/crypto_service.dart';
@@ -32,9 +32,9 @@ class SyncOrchestrator {
     required SyncService syncService,
     required OfflineQueueService queueService,
     required CryptoService cryptoService,
-  })  : _syncService = syncService,
-        _queueService = queueService,
-        _cryptoService = cryptoService;
+  }) : _syncService = syncService,
+       _queueService = queueService,
+       _cryptoService = cryptoService;
 
   /// Stream of sync state changes.
   Stream<SyncState> get stateStream => _stateController.stream;
@@ -64,10 +64,12 @@ class SyncOrchestrator {
       _startAutoSync(Duration(minutes: config.syncIntervalMinutes));
     }
 
-    _updateState(_currentState.copyWith(
-      isConnected: _syncService.isConnected,
-      lastSyncAt: _syncService.lastSyncAt,
-    ));
+    _updateState(
+      _currentState.copyWith(
+        isConnected: _syncService.isConnected,
+        lastSyncAt: _syncService.lastSyncAt,
+      ),
+    );
   }
 
   /// Dispose resources.
@@ -99,10 +101,9 @@ class SyncOrchestrator {
     }
 
     if (!_syncService.isConnected) {
-      _updateState(_currentState.copyWith(
-        status: SyncStatus.offline,
-        isConnected: false,
-      ));
+      _updateState(
+        _currentState.copyWith(status: SyncStatus.offline, isConnected: false),
+      );
       return const SyncOperationResult(
         success: false,
         errorMessage: 'No network connection',
@@ -122,11 +123,13 @@ class SyncOrchestrator {
     }
 
     _isSyncing = true;
-    _updateState(_currentState.copyWith(
-      status: SyncStatus.syncing,
-      progress: 0.0,
-      currentOperation: 'Starting sync...',
-    ));
+    _updateState(
+      _currentState.copyWith(
+        status: SyncStatus.syncing,
+        progress: 0.0,
+        currentOperation: 'Starting sync...',
+      ),
+    );
 
     try {
       final syncState = await _queueService.getSyncState();
@@ -139,10 +142,12 @@ class SyncOrchestrator {
       final conflictIds = <String>[];
 
       // Phase 1: Push local changes
-      _updateState(_currentState.copyWith(
-        progress: 0.2,
-        currentOperation: 'Pushing local changes...',
-      ));
+      _updateState(
+        _currentState.copyWith(
+          progress: 0.2,
+          currentOperation: 'Pushing local changes...',
+        ),
+      );
 
       final pushResult = await _pushLocalChanges(
         vaultId: syncState.vaultId,
@@ -152,10 +157,12 @@ class SyncOrchestrator {
       conflictIds.addAll(pushResult.conflictIds);
 
       // Phase 2: Pull remote changes
-      _updateState(_currentState.copyWith(
-        progress: 0.5,
-        currentOperation: 'Pulling server changes...',
-      ));
+      _updateState(
+        _currentState.copyWith(
+          progress: 0.5,
+          currentOperation: 'Pulling server changes...',
+        ),
+      );
 
       final pullResult = await _pullRemoteChanges(
         vaultId: syncState.vaultId,
@@ -166,27 +173,28 @@ class SyncOrchestrator {
       conflictIds.addAll(pullResult.conflictIds);
 
       // Phase 3: Update sync state
-      _updateState(_currentState.copyWith(
-        progress: 0.9,
-        currentOperation: 'Finalizing...',
-      ));
+      _updateState(
+        _currentState.copyWith(
+          progress: 0.9,
+          currentOperation: 'Finalizing...',
+        ),
+      );
 
       final now = DateTime.now();
-      await _queueService.updateSyncState(
-        lastSyncAt: now,
-        lastCheckpoint: now,
-      );
+      await _queueService.updateSyncState(lastSyncAt: now, lastCheckpoint: now);
 
       await _queueService.clearSyncError();
 
-      _updateState(_currentState.copyWith(
-        status: SyncStatus.completed,
-        lastSyncAt: now,
-        pendingChanges: await _queueService.getPendingCount(),
-        conflictCount: conflictIds.length,
-        progress: 1.0,
-        currentOperation: null,
-      ));
+      _updateState(
+        _currentState.copyWith(
+          status: SyncStatus.completed,
+          lastSyncAt: now,
+          pendingChanges: await _queueService.getPendingCount(),
+          conflictCount: conflictIds.length,
+          progress: 1.0,
+          currentOperation: null,
+        ),
+      );
 
       _isSyncing = false;
 
@@ -200,19 +208,18 @@ class SyncOrchestrator {
     } catch (e) {
       await _queueService.recordSyncError(e.toString());
 
-      _updateState(_currentState.copyWith(
-        status: SyncStatus.error,
-        errorMessage: e.toString(),
-        progress: 0.0,
-        currentOperation: null,
-      ));
+      _updateState(
+        _currentState.copyWith(
+          status: SyncStatus.error,
+          errorMessage: e.toString(),
+          progress: 0.0,
+          currentOperation: null,
+        ),
+      );
 
       _isSyncing = false;
 
-      return SyncOperationResult(
-        success: false,
-        errorMessage: e.toString(),
-      );
+      return SyncOperationResult(success: false, errorMessage: e.toString());
     }
   }
 
@@ -383,9 +390,11 @@ class SyncOrchestrator {
       syncStatus: 'pending_upload',
     );
 
-    _updateState(_currentState.copyWith(
-      pendingChanges: await _queueService.getPendingCount(),
-    ));
+    _updateState(
+      _currentState.copyWith(
+        pendingChanges: await _queueService.getPendingCount(),
+      ),
+    );
   }
 
   // ============================================================
@@ -406,9 +415,11 @@ class SyncOrchestrator {
       syncStatus: 'pending_upload',
     );
 
-    _updateState(_currentState.copyWith(
-      conflictCount: (await _queueService.getConflicts()).length,
-    ));
+    _updateState(
+      _currentState.copyWith(
+        conflictCount: (await _queueService.getConflicts()).length,
+      ),
+    );
   }
 
   /// Resolve a conflict by keeping server version.
@@ -423,10 +434,12 @@ class SyncOrchestrator {
       syncStatus: 'pending_download',
     );
 
-    _updateState(_currentState.copyWith(
-      conflictCount: (await _queueService.getConflicts()).length,
-      pendingChanges: await _queueService.getPendingCount(),
-    ));
+    _updateState(
+      _currentState.copyWith(
+        conflictCount: (await _queueService.getConflicts()).length,
+        pendingChanges: await _queueService.getPendingCount(),
+      ),
+    );
   }
 
   // ============================================================

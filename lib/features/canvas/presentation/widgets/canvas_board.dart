@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../cards/domain/entities/card_entity.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../cards/presentation/widgets/quick_capture_sheet.dart';
 import 'canvas_card.dart';
 
 /// The main canvas board with pan and zoom support.
@@ -30,51 +31,142 @@ class _CanvasBoardState extends ConsumerState<CanvasBoard> {
     final viewState = ref.watch(canvasViewStateProvider);
     final selectedCardId = ref.watch(selectedCardIdProvider);
 
-    return GestureDetector(
-      onScaleStart: _onScaleStart,
-      onScaleUpdate: _onScaleUpdate,
-      onScaleEnd: _onScaleEnd,
-      onTap: () {
-        // Deselect card when tapping empty space
-        ref.read(selectedCardIdProvider.notifier).state = null;
-      },
-      child: Container(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
-        child: ClipRect(
-          child: cardsAsync.when(
-            data: (cards) => _buildCanvas(
-              context,
-              cards,
-              viewState,
-              selectedCardId,
-            ),
-            loading: () => const Center(
-              child: CircularProgressIndicator(),
-            ),
-            error: (error, stack) => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 48,
-                    color: Theme.of(context).colorScheme.error,
+    return Stack(
+      children: [
+        // Main canvas
+        GestureDetector(
+          onScaleStart: _onScaleStart,
+          onScaleUpdate: _onScaleUpdate,
+          onScaleEnd: _onScaleEnd,
+          onTap: () {
+            // Deselect card when tapping empty space
+            ref.read(selectedCardIdProvider.notifier).state = null;
+          },
+          child: Container(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            child: ClipRect(
+              child: cardsAsync.when(
+                data: (cards) => _buildCanvas(
+                  context,
+                  cards,
+                  viewState,
+                  selectedCardId,
+                ),
+                loading: () => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+                error: (error, stack) => Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Failed to load cards',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        error.toString(),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Failed to load cards',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    error.toString(),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+        // Floating action bar for selected card
+        if (selectedCardId != null)
+          cardsAsync.whenData((cards) {
+            final selectedCard = cards
+                .where((c) => c.card.id == selectedCardId)
+                .map((c) => c.card)
+                .firstOrNull;
+            if (selectedCard == null) return const SizedBox.shrink();
+            return Positioned(
+              bottom: 16,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: _buildCardActionBar(context, selectedCard),
+              ),
+            );
+          }).value ?? const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  Widget _buildCardActionBar(BuildContext context, CardModel card) {
+    final theme = Theme.of(context);
+
+    return Material(
+      elevation: 8,
+      borderRadius: BorderRadius.circular(28),
+      color: theme.colorScheme.surface,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: theme.colorScheme.outline.withAlpha(51),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Edit button
+            _ActionButton(
+              icon: Icons.edit_outlined,
+              label: 'Edit',
+              onTap: () {
+                showEditCardSheet(context, card);
+              },
+            ),
+            const SizedBox(width: 4),
+            // Delete button
+            _ActionButton(
+              icon: Icons.delete_outline,
+              label: 'Delete',
+              isDestructive: true,
+              onTap: () => _showDeleteConfirmation(context, card.id),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteConfirmation(BuildContext context, String cardId) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Card?'),
+        content: const Text(
+          'This will permanently delete this card. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () {
+              Navigator.pop(context);
+              ref.read(cardNotifierProvider.notifier).deleteCard(cardId);
+              ref.read(selectedCardIdProvider.notifier).state = null;
+            },
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
@@ -95,8 +187,8 @@ class _CanvasBoardState extends ConsumerState<CanvasBoard> {
 
     return Transform(
       transform: Matrix4.identity()
-        ..translateByDouble(viewState.offsetX, viewState.offsetY, 0, 0)
-        ..scaleByDouble(viewState.scale, viewState.scale, 1, 1),
+        ..translate(viewState.offsetX, viewState.offsetY)
+        ..scale(viewState.scale, viewState.scale),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -197,6 +289,48 @@ class _CanvasBoardState extends ConsumerState<CanvasBoard> {
   void _onScaleEnd(ScaleEndDetails details) {
     _lastFocalPoint = null;
     ref.read(canvasViewStateProvider.notifier).setIsPanning(false);
+  }
+}
+
+/// Action button for the card action bar.
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isDestructive;
+
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = isDestructive
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurface;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: theme.textTheme.labelLarge?.copyWith(color: color),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

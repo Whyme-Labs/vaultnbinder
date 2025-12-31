@@ -8,6 +8,12 @@ emailIdp:
   - finishPasswordReset:
 jwtRefresh:
   - refreshAccessToken:
+auth:
+  - requestChallenge:
+  - verifyChallenge:
+  - validateToken:
+  - revokeToken:
+  - revokeAllTokens:
 backup:
   - createBackup:
   - listBackups:

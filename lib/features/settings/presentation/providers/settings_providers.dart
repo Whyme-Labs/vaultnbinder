@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../encryption/data/services/secure_storage_service.dart';
 import '../../../../encryption/providers/crypto_providers.dart';
 import '../../../vault/domain/entities/vault.dart';
 import '../../../vault/presentation/providers/vault_providers.dart';
@@ -21,7 +22,7 @@ final appSettingsProvider =
 
 /// Notifier for app settings.
 class AppSettingsNotifier extends StateNotifier<AppSettings> {
-  final dynamic _secureStorage;
+  final SecureStorageService _secureStorage;
 
   AppSettingsNotifier(this._secureStorage) : super(const AppSettings()) {
     _loadSettings();

@@ -16,20 +16,17 @@ import 'package:serverpod_client/serverpod_client.dart' as _i2;
 import 'dart:async' as _i3;
 import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _i4;
-import 'package:vaultnbinder_client/src/protocol/cloud_backup.dart'
-    as _i5;
+import 'package:vaultnbinder_client/src/protocol/auth_challenge.dart' as _i5;
 import 'dart:typed_data' as _i6;
-import 'package:vaultnbinder_client/src/protocol/device.dart' as _i7;
-import 'package:vaultnbinder_client/src/protocol/sync_response.dart'
-    as _i8;
-import 'package:vaultnbinder_client/src/protocol/sync_result.dart'
-    as _i9;
-import 'package:vaultnbinder_client/src/protocol/cipher_blob.dart'
-    as _i10;
-import 'package:vaultnbinder_client/src/protocol/vault.dart' as _i11;
+import 'package:vaultnbinder_client/src/protocol/cloud_backup.dart' as _i7;
+import 'package:vaultnbinder_client/src/protocol/device.dart' as _i8;
+import 'package:vaultnbinder_client/src/protocol/sync_response.dart' as _i9;
+import 'package:vaultnbinder_client/src/protocol/sync_result.dart' as _i10;
+import 'package:vaultnbinder_client/src/protocol/cipher_blob.dart' as _i11;
+import 'package:vaultnbinder_client/src/protocol/vault.dart' as _i12;
 import 'package:vaultnbinder_client/src/protocol/greetings/greeting.dart'
-    as _i12;
-import 'protocol.dart' as _i13;
+    as _i13;
+import 'protocol.dart' as _i14;
 
 /// By extending [EmailIdpBaseEndpoint], the email identity provider endpoints
 /// are made available on the server and enable the corresponding sign-in widget
@@ -245,6 +242,85 @@ class EndpointJwtRefresh extends _i4.EndpointRefreshJwtTokens {
   );
 }
 
+/// Endpoint for permissionless challenge-response authentication.
+///
+/// Uses Ed25519 signatures to verify vault ownership without passwords.
+/// {@category Endpoint}
+class EndpointAuth extends _i2.EndpointRef {
+  EndpointAuth(_i2.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'auth';
+
+  /// Request an authentication challenge.
+  ///
+  /// The client must sign this challenge with their Ed25519 private key
+  /// and return it via [verifyChallenge].
+  _i3.Future<_i5.AuthChallenge> requestChallenge({
+    required String vaultId,
+    required String deviceId,
+  }) => caller.callServerEndpoint<_i5.AuthChallenge>(
+    'auth',
+    'requestChallenge',
+    {
+      'vaultId': vaultId,
+      'deviceId': deviceId,
+    },
+  );
+
+  /// Verify a signed challenge and issue an access token.
+  ///
+  /// The client signs the challenge bytes with their Ed25519 private key.
+  /// If the signature is valid, an access token is issued.
+  _i3.Future<Map<String, dynamic>> verifyChallenge({
+    required String vaultId,
+    required String deviceId,
+    required _i6.ByteData challenge,
+    required _i6.ByteData signature,
+  }) => caller.callServerEndpoint<Map<String, dynamic>>(
+    'auth',
+    'verifyChallenge',
+    {
+      'vaultId': vaultId,
+      'deviceId': deviceId,
+      'challenge': challenge,
+      'signature': signature,
+    },
+  );
+
+  /// Validate an access token.
+  ///
+  /// Returns the vault and device IDs if valid, throws if invalid.
+  _i3.Future<Map<String, String>> validateToken({
+    required String accessToken,
+  }) => caller.callServerEndpoint<Map<String, String>>(
+    'auth',
+    'validateToken',
+    {'accessToken': accessToken},
+  );
+
+  /// Revoke an access token.
+  _i3.Future<bool> revokeToken({required String accessToken}) =>
+      caller.callServerEndpoint<bool>(
+        'auth',
+        'revokeToken',
+        {'accessToken': accessToken},
+      );
+
+  /// Revoke all tokens for a vault/device.
+  _i3.Future<int> revokeAllTokens({
+    required String vaultId,
+    String? deviceId,
+  }) => caller.callServerEndpoint<int>(
+    'auth',
+    'revokeAllTokens',
+    {
+      'vaultId': vaultId,
+      'deviceId': deviceId,
+    },
+  );
+}
+
 /// Endpoint for cloud backup operations.
 ///
 /// Stores encrypted vault snapshots in the cloud.
@@ -258,13 +334,13 @@ class EndpointBackup extends _i2.EndpointRef {
   /// Create a cloud backup.
   ///
   /// The backup is a complete encrypted snapshot of the vault.
-  _i3.Future<_i5.CloudBackup> createBackup({
+  _i3.Future<_i7.CloudBackup> createBackup({
     required String vaultId,
     required String deviceId,
     required String backupId,
     required _i6.ByteData encryptedData,
     String? label,
-  }) => caller.callServerEndpoint<_i5.CloudBackup>(
+  }) => caller.callServerEndpoint<_i7.CloudBackup>(
     'backup',
     'createBackup',
     {
@@ -277,10 +353,10 @@ class EndpointBackup extends _i2.EndpointRef {
   );
 
   /// List all backups for a vault.
-  _i3.Future<List<_i5.CloudBackup>> listBackups({
+  _i3.Future<List<_i7.CloudBackup>> listBackups({
     required String vaultId,
     required String deviceId,
-  }) => caller.callServerEndpoint<List<_i5.CloudBackup>>(
+  }) => caller.callServerEndpoint<List<_i7.CloudBackup>>(
     'backup',
     'listBackups',
     {
@@ -290,11 +366,11 @@ class EndpointBackup extends _i2.EndpointRef {
   );
 
   /// Get a specific backup.
-  _i3.Future<_i5.CloudBackup?> getBackup({
+  _i3.Future<_i7.CloudBackup?> getBackup({
     required String vaultId,
     required String deviceId,
     required String backupId,
-  }) => caller.callServerEndpoint<_i5.CloudBackup?>(
+  }) => caller.callServerEndpoint<_i7.CloudBackup?>(
     'backup',
     'getBackup',
     {
@@ -359,13 +435,13 @@ class EndpointDevice extends _i2.EndpointRef {
   /// Register a new device for a vault.
   ///
   /// Returns the registered device if successful.
-  _i3.Future<_i7.Device> registerDevice({
+  _i3.Future<_i8.Device> registerDevice({
     required String vaultId,
     required String deviceId,
     required String deviceName,
     required String platform,
     String? pushToken,
-  }) => caller.callServerEndpoint<_i7.Device>(
+  }) => caller.callServerEndpoint<_i8.Device>(
     'device',
     'registerDevice',
     {
@@ -378,12 +454,12 @@ class EndpointDevice extends _i2.EndpointRef {
   );
 
   /// Update device information.
-  _i3.Future<_i7.Device> updateDevice({
+  _i3.Future<_i8.Device> updateDevice({
     required String vaultId,
     required String deviceId,
     String? deviceName,
     String? pushToken,
-  }) => caller.callServerEndpoint<_i7.Device>(
+  }) => caller.callServerEndpoint<_i8.Device>(
     'device',
     'updateDevice',
     {
@@ -395,8 +471,8 @@ class EndpointDevice extends _i2.EndpointRef {
   );
 
   /// Get all devices registered to a vault.
-  _i3.Future<List<_i7.Device>> getDevices({required String vaultId}) =>
-      caller.callServerEndpoint<List<_i7.Device>>(
+  _i3.Future<List<_i8.Device>> getDevices({required String vaultId}) =>
+      caller.callServerEndpoint<List<_i8.Device>>(
         'device',
         'getDevices',
         {'vaultId': vaultId},
@@ -461,13 +537,13 @@ class EndpointSync extends _i2.EndpointRef {
   ///
   /// Returns all CipherBlobs that have been modified since [lastSyncAt].
   /// If [lastSyncAt] is null, returns all blobs (initial sync).
-  _i3.Future<_i8.SyncResponse> getChanges({
+  _i3.Future<_i9.SyncResponse> getChanges({
     required String vaultId,
     required String deviceId,
     DateTime? lastSyncAt,
     List<String>? objectTypes,
     int? limit,
-  }) => caller.callServerEndpoint<_i8.SyncResponse>(
+  }) => caller.callServerEndpoint<_i9.SyncResponse>(
     'sync',
     'getChanges',
     {
@@ -483,11 +559,11 @@ class EndpointSync extends _i2.EndpointRef {
   ///
   /// Accepts a list of CipherBlobs to store/update on the server.
   /// Returns sync result with conflict information.
-  _i3.Future<_i9.SyncResult> pushChanges({
+  _i3.Future<_i10.SyncResult> pushChanges({
     required String vaultId,
     required String deviceId,
-    required List<_i10.CipherBlob> blobs,
-  }) => caller.callServerEndpoint<_i9.SyncResult>(
+    required List<_i11.CipherBlob> blobs,
+  }) => caller.callServerEndpoint<_i10.SyncResult>(
     'sync',
     'pushChanges',
     {
@@ -498,11 +574,11 @@ class EndpointSync extends _i2.EndpointRef {
   );
 
   /// Get specific blobs by their object IDs.
-  _i3.Future<List<_i10.CipherBlob>> getBlobs({
+  _i3.Future<List<_i11.CipherBlob>> getBlobs({
     required String vaultId,
     required String deviceId,
     required List<String> objectIds,
-  }) => caller.callServerEndpoint<List<_i10.CipherBlob>>(
+  }) => caller.callServerEndpoint<List<_i11.CipherBlob>>(
     'sync',
     'getBlobs',
     {
@@ -543,19 +619,22 @@ class EndpointVault extends _i2.EndpointRef {
   /// The client must provide:
   /// - keySalt: Random salt used for Argon2id key derivation
   /// - keyVerification: Hash of VRK for password verification
-  _i3.Future<_i11.Vault> createVault({
+  /// - publicKey: Ed25519 public key for challenge-response auth
+  _i3.Future<_i12.Vault> createVault({
     required String vaultId,
-    required String email,
     required _i6.ByteData keySalt,
     required _i6.ByteData keyVerification,
-  }) => caller.callServerEndpoint<_i11.Vault>(
+    required _i6.ByteData publicKey,
+    String? email,
+  }) => caller.callServerEndpoint<_i12.Vault>(
     'vault',
     'createVault',
     {
       'vaultId': vaultId,
-      'email': email,
       'keySalt': keySalt,
       'keyVerification': keyVerification,
+      'publicKey': publicKey,
+      'email': email,
     },
   );
 
@@ -563,16 +642,16 @@ class EndpointVault extends _i2.EndpointRef {
   ///
   /// Returns the vault's salt and verification hash so the client
   /// can verify the user's password locally.
-  _i3.Future<_i11.Vault?> getVault({required String vaultId}) =>
-      caller.callServerEndpoint<_i11.Vault?>(
+  _i3.Future<_i12.Vault?> getVault({required String vaultId}) =>
+      caller.callServerEndpoint<_i12.Vault?>(
         'vault',
         'getVault',
         {'vaultId': vaultId},
       );
 
   /// Get vault by email (for recovery).
-  _i3.Future<_i11.Vault?> getVaultByEmail({required String email}) =>
-      caller.callServerEndpoint<_i11.Vault?>(
+  _i3.Future<_i12.Vault?> getVaultByEmail({required String email}) =>
+      caller.callServerEndpoint<_i12.Vault?>(
         'vault',
         'getVaultByEmail',
         {'email': email},
@@ -638,8 +717,8 @@ class EndpointGreeting extends _i2.EndpointRef {
   String get name => 'greeting';
 
   /// Returns a personalized greeting message: "Hello {name}".
-  _i3.Future<_i12.Greeting> hello(String name) =>
-      caller.callServerEndpoint<_i12.Greeting>(
+  _i3.Future<_i13.Greeting> hello(String name) =>
+      caller.callServerEndpoint<_i13.Greeting>(
         'greeting',
         'hello',
         {'name': name},
@@ -677,7 +756,7 @@ class Client extends _i2.ServerpodClientShared {
     bool? disconnectStreamsOnLostInternetConnection,
   }) : super(
          host,
-         _i13.Protocol(),
+         _i14.Protocol(),
          securityContext: securityContext,
          streamingConnectionTimeout: streamingConnectionTimeout,
          connectionTimeout: connectionTimeout,
@@ -688,6 +767,7 @@ class Client extends _i2.ServerpodClientShared {
        ) {
     emailIdp = EndpointEmailIdp(this);
     jwtRefresh = EndpointJwtRefresh(this);
+    auth = EndpointAuth(this);
     backup = EndpointBackup(this);
     device = EndpointDevice(this);
     sync = EndpointSync(this);
@@ -699,6 +779,8 @@ class Client extends _i2.ServerpodClientShared {
   late final EndpointEmailIdp emailIdp;
 
   late final EndpointJwtRefresh jwtRefresh;
+
+  late final EndpointAuth auth;
 
   late final EndpointBackup backup;
 
@@ -716,6 +798,7 @@ class Client extends _i2.ServerpodClientShared {
   Map<String, _i2.EndpointRef> get endpointRefLookup => {
     'emailIdp': emailIdp,
     'jwtRefresh': jwtRefresh,
+    'auth': auth,
     'backup': backup,
     'device': device,
     'sync': sync,

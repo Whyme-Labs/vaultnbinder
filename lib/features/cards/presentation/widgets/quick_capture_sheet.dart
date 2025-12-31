@@ -5,9 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../domain/entities/card_entity.dart';
 import '../providers/card_providers.dart';
 
-/// Quick capture bottom sheet for rapidly adding cards.
+/// Quick capture bottom sheet for rapidly adding or editing cards.
 class QuickCaptureSheet extends ConsumerStatefulWidget {
-  const QuickCaptureSheet({super.key});
+  /// If provided, the sheet will be in edit mode for this card.
+  final CardModel? cardToEdit;
+
+  const QuickCaptureSheet({super.key, this.cardToEdit});
 
   @override
   ConsumerState<QuickCaptureSheet> createState() => _QuickCaptureSheetState();
@@ -16,12 +19,21 @@ class QuickCaptureSheet extends ConsumerStatefulWidget {
 class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
-  CardType _selectedType = CardType.text;
+  late CardType _selectedType;
   bool _isSaving = false;
+
+  bool get _isEditMode => widget.cardToEdit != null;
 
   @override
   void initState() {
     super.initState();
+    // Initialize with existing card data if editing
+    if (widget.cardToEdit != null) {
+      _controller.text = widget.cardToEdit!.content;
+      _selectedType = widget.cardToEdit!.cardType;
+    } else {
+      _selectedType = CardType.text;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
     });
@@ -86,7 +98,7 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
               minLines: 3,
               maxLines: 6,
               decoration: InputDecoration(
-                hintText: 'Capture your thought...',
+                hintText: _isEditMode ? 'Edit your thought...' : 'Capture your thought...',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -104,7 +116,11 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
                 OutlinedButton.icon(
                   onPressed: () {
                     Navigator.pop(context);
-                    context.push('/card/new');
+                    if (_isEditMode) {
+                      context.push('/card/${widget.cardToEdit!.id}');
+                    } else {
+                      context.push('/card/new');
+                    }
                   },
                   icon: const Icon(Icons.open_in_full, size: 18),
                   label: const Text('Expand'),
@@ -122,7 +138,7 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
                           ),
                         )
                       : const Icon(Icons.check, size: 18),
-                  label: const Text('Save'),
+                  label: Text(_isEditMode ? 'Update' : 'Save'),
                 ),
               ],
             ),
@@ -141,12 +157,24 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
     setState(() => _isSaving = true);
 
     try {
-      await ref.read(cardNotifierProvider.notifier).createCard(
-            CreateCardInput(
-              content: content,
-              cardType: _selectedType,
-            ),
-          );
+      if (_isEditMode) {
+        // Update existing card
+        await ref.read(cardNotifierProvider.notifier).updateCard(
+              widget.cardToEdit!.id,
+              UpdateCardInput(
+                content: content,
+                cardType: _selectedType,
+              ),
+            );
+      } else {
+        // Create new card
+        await ref.read(cardNotifierProvider.notifier).createCard(
+              CreateCardInput(
+                content: content,
+                cardType: _selectedType,
+              ),
+            );
+      }
 
       if (mounted) {
         Navigator.pop(context);
@@ -155,7 +183,7 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
       if (mounted) {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save: $e')),
+          SnackBar(content: Text('Failed to ${_isEditMode ? 'update' : 'save'}: $e')),
         );
       }
     }
@@ -250,7 +278,7 @@ class _TypeChip extends StatelessWidget {
   }
 }
 
-/// Show the quick capture sheet.
+/// Show the quick capture sheet for creating a new card.
 void showQuickCaptureSheet(BuildContext context) {
   showModalBottomSheet(
     context: context,
@@ -260,5 +288,18 @@ void showQuickCaptureSheet(BuildContext context) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (context) => const QuickCaptureSheet(),
+  );
+}
+
+/// Show the quick capture sheet for editing an existing card.
+void showEditCardSheet(BuildContext context, CardModel card) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (context) => QuickCaptureSheet(cardToEdit: card),
   );
 }

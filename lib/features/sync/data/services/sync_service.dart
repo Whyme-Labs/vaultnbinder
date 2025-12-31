@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:serverpod_flutter/serverpod_flutter.dart';
-import 'package:vaultnbinder_client/vaultnbinder_client.dart';
+import 'package:vaultnbinder_client/vaultnbinder_server_client.dart';
 
 import '../../../../encryption/data/services/crypto_service.dart';
 import '../../domain/entities/sync_entities.dart';
@@ -22,11 +22,9 @@ class SyncService {
   bool _isConnected = false;
   DateTime? _lastSyncAt;
 
-  SyncService({
-    required CryptoService cryptoService,
-    required String serverUrl,
-  })  : _cryptoService = cryptoService,
-        _serverUrl = serverUrl;
+  SyncService({required CryptoService cryptoService, required String serverUrl})
+    : _cryptoService = cryptoService,
+      _serverUrl = serverUrl;
 
   /// Whether the client is connected to the server.
   bool get isConnected => _isConnected;
@@ -36,14 +34,13 @@ class SyncService {
 
   /// Initialize the sync service and connect to the server.
   Future<void> initialize() async {
-    _client = Client(
-      _serverUrl,
-    )..connectivityMonitor = FlutterConnectivityMonitor();
+    _client = Client(_serverUrl)
+      ..connectivityMonitor = FlutterConnectivityMonitor();
 
     // Listen for connectivity changes
-    _connectivitySubscription = Connectivity()
-        .onConnectivityChanged
-        .listen(_handleConnectivityChange);
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
+      _handleConnectivityChange,
+    );
 
     // Check initial connectivity
     final result = await Connectivity().checkConnectivity();
@@ -67,17 +64,19 @@ class SyncService {
   /// Create a new vault on the server.
   Future<Vault> createVault({
     required String vaultId,
-    required String email,
     required Uint8List keySalt,
     required Uint8List keyVerification,
+    required Uint8List publicKey,
+    String? email,
   }) async {
     _ensureConnected();
 
     return await _client!.vault.createVault(
       vaultId: vaultId,
-      email: email,
       keySalt: ByteData.sublistView(keySalt),
       keyVerification: ByteData.sublistView(keyVerification),
+      publicKey: ByteData.sublistView(publicKey),
+      email: email,
     );
   }
 
@@ -338,10 +337,7 @@ class SyncService {
       );
     }
     if (!_isConnected) {
-      throw SyncException(
-        code: 'OFFLINE',
-        message: 'No network connection',
-      );
+      throw SyncException(code: 'OFFLINE', message: 'No network connection');
     }
   }
 }

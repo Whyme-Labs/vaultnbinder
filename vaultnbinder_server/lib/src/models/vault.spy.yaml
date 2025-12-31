@@ -3,10 +3,12 @@
 class: Vault
 table: vault
 fields:
-  ### Unique identifier for the vault (UUID)
+  ### Unique identifier for the vault (derived from seed phrase)
   vaultId: String
-  ### User email for account recovery
-  email: String
+  ### Ed25519 public key for challenge-response auth
+  publicKey: ByteData?
+  ### User email for account recovery (optional)
+  email: String?
   ### Salt used for key derivation (stored for recovery)
   keySalt: ByteData
   ### Encrypted verification hash to validate password

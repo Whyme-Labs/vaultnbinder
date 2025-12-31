@@ -1,0 +1,22 @@
+### Represents an authentication challenge for permissionless auth.
+### Client signs this challenge with their Ed25519 private key.
+class: AuthChallenge
+table: auth_challenge
+fields:
+  ### The vault attempting to authenticate
+  vaultId: String
+  ### The device attempting to authenticate
+  deviceId: String
+  ### Random challenge bytes (32 bytes)
+  challenge: ByteData
+  ### When the challenge expires (short-lived, e.g., 5 minutes)
+  expiresAt: DateTime
+  ### Whether the challenge has been used
+  isUsed: bool, default=false
+  ### When the challenge was created
+  createdAt: DateTime
+indexes:
+  auth_challenge_vault_device_idx:
+    fields: vaultId, deviceId
+  auth_challenge_expires_idx:
+    fields: expiresAt

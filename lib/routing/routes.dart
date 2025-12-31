@@ -5,6 +5,7 @@ abstract class Routes {
 
   // Auth routes
   static const setup = '/setup';
+  static const restore = '/restore';
   static const unlock = '/unlock';
 
   // Main views

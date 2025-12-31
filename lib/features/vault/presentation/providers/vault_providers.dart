@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../encryption/providers/crypto_providers.dart';
@@ -34,24 +35,30 @@ class VaultStateNotifier extends StateNotifier<VaultState> {
 
   /// Initialize vault state on startup.
   Future<void> _initialize() async {
+    debugPrint('VaultStateNotifier: Initializing...');
     try {
       final exists = await _repository.vaultExists();
+      debugPrint('VaultStateNotifier: vaultExists = $exists');
 
       if (!exists) {
+        debugPrint('VaultStateNotifier: Setting state to needsSetup');
         state = const VaultState.needsSetup();
         return;
       }
 
-      // Check if already unlocked (biometrics mode)
+      // Check if already unlocked (VRK exists in storage)
       final isUnlocked = await _repository.isUnlocked();
+      debugPrint('VaultStateNotifier: isUnlocked = $isUnlocked');
       if (isUnlocked) {
         final vaultId = await _repository.getVaultId();
-        // In a real app, we'd get the device ID too
-        if (vaultId != null) {
-          // Try to get VRK if biometrics unlocked
+        final vaultRootKey = await _repository.getStoredVaultRootKey();
+        debugPrint('VaultStateNotifier: vaultId=$vaultId, vrkExists=${vaultRootKey != null}');
+        if (vaultId != null && vaultRootKey != null) {
+          debugPrint('VaultStateNotifier: Setting state to unlocked with VRK');
           state = VaultState.unlocked(
             vaultId: vaultId,
             deviceId: '', // Will be set on proper unlock
+            vaultRootKey: vaultRootKey,
           );
           return;
         }
@@ -61,18 +68,23 @@ class VaultStateNotifier extends StateNotifier<VaultState> {
       final vaultId = await _repository.getVaultId();
       final biometricsAvailable = await _repository.isBiometricsAvailable();
       final biometricsEnabled = await _repository.isBiometricsEnabled();
+      debugPrint('VaultStateNotifier: Setting state to locked (vaultId=$vaultId, bioAvail=$biometricsAvailable, bioEnabled=$biometricsEnabled)');
 
       state = VaultState.locked(
         vaultId: vaultId ?? '',
         biometricsAvailable: biometricsAvailable,
         biometricsEnabled: biometricsEnabled,
       );
-    } catch (e) {
-      state = VaultState.error(message: e.toString());
+    } catch (e, stack) {
+      // If secure storage fails (e.g., Keychain error on macOS debug),
+      // assume no vault exists and prompt for setup
+      debugPrint('VaultStateNotifier: Initialization error (treating as needs setup): $e');
+      debugPrint('VaultStateNotifier: Stack trace: $stack');
+      state = const VaultState.needsSetup();
     }
   }
 
-  /// Create a new vault.
+  /// Create a new vault (legacy method without seed phrase).
   Future<void> createVault({
     required String passcode,
     bool enableBiometrics = false,
@@ -81,6 +93,36 @@ class VaultStateNotifier extends StateNotifier<VaultState> {
 
     try {
       final result = await _repository.createVault(
+        passcode: passcode,
+        enableBiometrics: enableBiometrics,
+      );
+
+      state = VaultState.unlocked(
+        vaultId: result.vaultId,
+        deviceId: result.deviceId,
+        vaultRootKey: result.vaultRootKey,
+      );
+    } catch (e) {
+      state = VaultState.error(
+        message: e.toString(),
+        previousState: const VaultState.needsSetup(),
+      );
+    }
+  }
+
+  /// Create a new vault from a seed phrase.
+  ///
+  /// This derives all keys from the mnemonic and stores them securely.
+  Future<void> createVaultWithSeed({
+    required String mnemonic,
+    required String passcode,
+    bool enableBiometrics = false,
+  }) async {
+    state = const VaultState.unlocking();
+
+    try {
+      final result = await _repository.createVaultFromSeed(
+        mnemonic: mnemonic,
         passcode: passcode,
         enableBiometrics: enableBiometrics,
       );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../cards/domain/entities/card_entity.dart';
 
@@ -71,22 +72,35 @@ class CanvasCard extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Stack(
               children: [
-                // Card type indicator
-                _buildTypeIndicator(colorScheme),
-                // Content
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: _buildContent(theme),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Card type indicator
+                    _buildTypeIndicator(colorScheme),
+                    // Content
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: _buildContent(theme),
+                      ),
+                    ),
+                    // Filing status indicator
+                    if (card.filingStatus != FilingStatus.unfiled)
+                      _buildStatusIndicator(colorScheme),
+                  ],
+                ),
+                // Copy button (top-right corner)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: _CopyButton(
+                    content: card.content,
+                    isVisible: isSelected,
                   ),
                 ),
-                // Filing status indicator
-                if (card.filingStatus != FilingStatus.unfiled)
-                  _buildStatusIndicator(colorScheme),
               ],
             ),
           ),
@@ -230,5 +244,76 @@ class CanvasCard extends StatelessWidget {
       case CardType.text:
         return 'Text';
     }
+  }
+}
+
+/// Copy button that appears on selected cards.
+class _CopyButton extends StatefulWidget {
+  final String content;
+  final bool isVisible;
+
+  const _CopyButton({
+    required this.content,
+    required this.isVisible,
+  });
+
+  @override
+  State<_CopyButton> createState() => _CopyButtonState();
+}
+
+class _CopyButtonState extends State<_CopyButton> {
+  bool _copied = false;
+
+  Future<void> _copyToClipboard() async {
+    await Clipboard.setData(ClipboardData(text: widget.content));
+    setState(() => _copied = true);
+
+    // Show snackbar
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Copied to clipboard'),
+          duration: Duration(seconds: 1),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+
+    // Reset icon after delay
+    await Future.delayed(const Duration(seconds: 1));
+    if (mounted) {
+      setState(() => _copied = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return AnimatedOpacity(
+      opacity: widget.isVisible ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 150),
+      child: IgnorePointer(
+        ignoring: !widget.isVisible,
+        child: Material(
+          color: theme.colorScheme.surface.withAlpha(230),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: _copyToClipboard,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(
+                _copied ? Icons.check : Icons.copy,
+                size: 16,
+                color: _copied
+                    ? Colors.green
+                    : theme.colorScheme.onSurface.withAlpha(178),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -29,6 +29,12 @@ dependencies:
   cryptography: ^2.7.0
   cryptography_flutter: ^2.3.2
   flutter_secure_storage: ^9.2.2
+  bip39: ^1.0.6              # Seed phrase generation
+  ed25519_edwards: ^0.3.1    # Ed25519 signatures for auth
+  hex: ^0.2.0                # Hex encoding utilities
+
+  # Local Storage (non-sensitive data)
+  shared_preferences: ^2.3.4
 
   # Utilities
   uuid: ^4.5.1

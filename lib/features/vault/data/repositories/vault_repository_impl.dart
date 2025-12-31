@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../encryption/data/services/crypto_service.dart';
 import '../../../../encryption/data/services/secure_storage_service.dart';
+import '../../../../encryption/data/services/seed_phrase_service.dart';
 import '../../domain/entities/vault.dart';
 import '../../domain/repositories/vault_repository.dart';
 
@@ -10,19 +12,24 @@ import '../../domain/repositories/vault_repository.dart';
 class VaultRepositoryImpl implements VaultRepository {
   final CryptoService _cryptoService;
   final SecureStorageService _secureStorage;
+  final SeedPhraseService _seedPhraseService;
   final LocalAuthentication _localAuth;
 
   VaultRepositoryImpl({
     required CryptoService cryptoService,
     required SecureStorageService secureStorage,
+    SeedPhraseService? seedPhraseService,
     LocalAuthentication? localAuth,
   })  : _cryptoService = cryptoService,
         _secureStorage = secureStorage,
+        _seedPhraseService = seedPhraseService ?? SeedPhraseService(),
         _localAuth = localAuth ?? LocalAuthentication();
 
   @override
   Future<bool> vaultExists() async {
-    return await _secureStorage.vaultExists();
+    final exists = await _secureStorage.vaultExists();
+    debugPrint('VaultRepository: vaultExists() = $exists');
+    return exists;
   }
 
   @override
@@ -51,34 +58,120 @@ class VaultRepositoryImpl implements VaultRepository {
     required String passcode,
     bool enableBiometrics = false,
   }) async {
+    debugPrint('VaultRepository: Creating vault...');
+
     // Generate salt for key derivation
     final salt = _cryptoService.generateSalt();
+    debugPrint('VaultRepository: Generated salt: ${salt.length} bytes');
 
     // Derive vault root key from passcode
     final vaultRootKey = await _cryptoService.deriveKeyFromPasscode(
       passcode: passcode,
       salt: salt,
     );
+    debugPrint('VaultRepository: Derived VRK: ${vaultRootKey.length} bytes');
 
     // Generate key verification hash
     final keyVerification =
         await _cryptoService.generateKeyVerification(vaultRootKey);
+    debugPrint('VaultRepository: Generated verification: ${keyVerification.length} bytes');
 
     // Generate IDs
     const uuid = Uuid();
     final vaultId = uuid.v4();
     final deviceId = uuid.v4();
+    debugPrint('VaultRepository: Generated IDs - vault: $vaultId, device: $deviceId');
 
     // Store everything in secure storage
+    debugPrint('VaultRepository: Storing to secure storage...');
     await _secureStorage.storeKdfSalt(salt);
+    debugPrint('VaultRepository: Stored salt');
     await _secureStorage.storeKeyVerification(keyVerification);
+    debugPrint('VaultRepository: Stored verification');
+    await _secureStorage.storeVaultId(vaultId);
+    debugPrint('VaultRepository: Stored vaultId');
+    await _secureStorage.storeDeviceId(deviceId);
+    debugPrint('VaultRepository: Stored deviceId');
+    await _secureStorage.setVaultExists(true);
+    debugPrint('VaultRepository: Set vaultExists=true');
+    await _secureStorage.setBiometricsEnabled(enableBiometrics);
+    debugPrint('VaultRepository: Set biometrics=$enableBiometrics');
+
+    // Store VRK for immediate use (vault is unlocked after creation)
+    await _secureStorage.storeVaultRootKey(vaultRootKey);
+    debugPrint('VaultRepository: Stored VRK, vault creation complete!');
+
+    return VaultCreationResult(
+      vaultId: vaultId,
+      deviceId: deviceId,
+      vaultRootKey: vaultRootKey,
+    );
+  }
+
+  @override
+  Future<VaultCreationResult> createVaultFromSeed({
+    required String mnemonic,
+    required String passcode,
+    bool enableBiometrics = false,
+  }) async {
+    debugPrint('VaultRepository: Creating vault from seed phrase...');
+
+    // Validate mnemonic
+    if (!_seedPhraseService.validateMnemonic(mnemonic)) {
+      throw VaultException('Invalid recovery phrase');
+    }
+
+    // Derive keys from mnemonic
+    final derivedKeys = await _seedPhraseService.deriveKeysFromMnemonic(mnemonic);
+    debugPrint('VaultRepository: Derived keys from seed - vaultId: ${derivedKeys.vaultId}');
+
+    // Use the seed-derived VRK
+    final vaultRootKey = derivedKeys.vaultRootKey;
+    final vaultId = derivedKeys.vaultId;
+
+    // Generate salt for passcode-based key derivation
+    // This is used for local unlock only, not for the actual VRK
+    final salt = _cryptoService.generateSalt();
+    debugPrint('VaultRepository: Generated salt for passcode: ${salt.length} bytes');
+
+    // Derive a passcode verification key
+    final passcodeKey = await _cryptoService.deriveKeyFromPasscode(
+      passcode: passcode,
+      salt: salt,
+    );
+
+    // Generate verification from passcode key (not VRK)
+    final passcodeVerification = await _cryptoService.generateKeyVerification(passcodeKey);
+    debugPrint('VaultRepository: Generated passcode verification');
+
+    // Generate verification from VRK for recovery
+    final vrkVerification = await _cryptoService.generateKeyVerification(vaultRootKey);
+
+    // Generate device ID
+    const uuid = Uuid();
+    final deviceId = uuid.v4();
+    debugPrint('VaultRepository: Generated device ID: $deviceId');
+
+    // Store everything in secure storage
+    debugPrint('VaultRepository: Storing to secure storage...');
+    await _secureStorage.storeKdfSalt(salt);
+    await _secureStorage.storeKeyVerification(passcodeVerification);
     await _secureStorage.storeVaultId(vaultId);
     await _secureStorage.storeDeviceId(deviceId);
     await _secureStorage.setVaultExists(true);
     await _secureStorage.setBiometricsEnabled(enableBiometrics);
 
-    // Store VRK for immediate use (vault is unlocked after creation)
+    // Store the actual VRK (seed-derived)
     await _secureStorage.storeVaultRootKey(vaultRootKey);
+
+    // Store the VRK verification for recovery scenarios
+    await _secureStorage.storeVrkVerification(vrkVerification);
+
+    // Store the auth public key for server authentication
+    await _secureStorage.storeAuthPublicKey(derivedKeys.authKeyPair.publicKey);
+    await _secureStorage.storeAuthPrivateKey(derivedKeys.authKeyPair.privateKey);
+
+    debugPrint('VaultRepository: Vault creation from seed complete!');
 
     return VaultCreationResult(
       vaultId: vaultId,
@@ -91,28 +184,35 @@ class VaultRepositoryImpl implements VaultRepository {
   Future<VaultUnlockResult> unlockVault({
     required String passcode,
   }) async {
+    debugPrint('VaultRepository: Starting unlock...');
+
     // Get stored salt
     final salt = await _secureStorage.getKdfSalt();
+    debugPrint('VaultRepository: Salt retrieved: ${salt != null ? '${salt.length} bytes' : 'null'}');
     if (salt == null) {
-      throw VaultException('Vault not properly set up');
+      throw VaultException('Vault not properly set up (no salt)');
     }
 
     // Derive key from passcode
+    debugPrint('VaultRepository: Deriving key from passcode...');
     final vaultRootKey = await _cryptoService.deriveKeyFromPasscode(
       passcode: passcode,
       salt: salt,
     );
+    debugPrint('VaultRepository: Key derived: ${vaultRootKey.length} bytes');
 
     // Verify the key
     final storedVerification = await _secureStorage.getKeyVerification();
+    debugPrint('VaultRepository: Verification retrieved: ${storedVerification != null ? '${storedVerification.length} bytes' : 'null'}');
     if (storedVerification == null) {
-      throw VaultException('Vault not properly set up');
+      throw VaultException('Vault not properly set up (no verification)');
     }
 
     final isValid = await _cryptoService.verifyKey(
       vaultRootKey: vaultRootKey,
       storedVerification: storedVerification,
     );
+    debugPrint('VaultRepository: Key valid: $isValid');
 
     if (!isValid) {
       throw VaultException('Invalid passcode');
@@ -121,13 +221,16 @@ class VaultRepositoryImpl implements VaultRepository {
     // Get IDs
     final vaultId = await _secureStorage.getVaultId();
     final deviceId = await _secureStorage.getDeviceId();
+    debugPrint('VaultRepository: VaultId: $vaultId, DeviceId: $deviceId');
 
     if (vaultId == null || deviceId == null) {
-      throw VaultException('Vault not properly set up');
+      throw VaultException('Vault not properly set up (no IDs)');
     }
 
     // Store VRK for use
+    debugPrint('VaultRepository: Storing VRK...');
     await _secureStorage.storeVaultRootKey(vaultRootKey);
+    debugPrint('VaultRepository: Unlock complete!');
 
     return VaultUnlockResult(
       vaultId: vaultId,
@@ -189,7 +292,14 @@ class VaultRepositoryImpl implements VaultRepository {
 
   @override
   Future<bool> isUnlocked() async {
-    return await _secureStorage.isVaultUnlocked();
+    final isUnlocked = await _secureStorage.isVaultUnlocked();
+    debugPrint('VaultRepository: isUnlocked() = $isUnlocked');
+    return isUnlocked;
+  }
+
+  @override
+  Future<Uint8List?> getStoredVaultRootKey() async {
+    return await _secureStorage.getVaultRootKey();
   }
 
   @override

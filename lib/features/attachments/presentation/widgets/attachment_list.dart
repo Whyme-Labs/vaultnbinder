@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -155,7 +157,7 @@ class AttachmentList extends ConsumerWidget {
   void _showImagePreview(
     BuildContext context,
     AttachmentModel attachment,
-    dynamic content,
+    Uint8List content,
   ) {
     showDialog(
       context: context,
