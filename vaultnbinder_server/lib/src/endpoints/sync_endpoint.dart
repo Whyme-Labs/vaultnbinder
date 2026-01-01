@@ -1,6 +1,7 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../services/usage_service.dart';
 
 /// Endpoint for sync operations.
 ///
@@ -30,6 +31,9 @@ class SyncEndpoint extends Endpoint {
         message: 'Device is not authorized for this vault',
       );
     }
+
+    // Track last active for analytics
+    await UsageService.updateLastActive(session, vaultId);
 
     final effectiveLimit = limit ?? maxBlobsPerRequest;
     final now = DateTime.now().toUtc();
@@ -78,6 +82,8 @@ class SyncEndpoint extends Endpoint {
   ///
   /// Accepts a list of CipherBlobs to store/update on the server.
   /// Returns sync result with conflict information.
+  ///
+  /// Enforces storage limits based on account tier.
   Future<SyncResult> pushChanges(
     Session session, {
     required String vaultId,
@@ -93,9 +99,35 @@ class SyncEndpoint extends Endpoint {
       );
     }
 
+    // Filter to only new/updated blobs (not deletes) for limit check
+    final nonDeleteBlobs = blobs.where((b) => !b.isDeleted).toList();
+
+    // Check usage limits before accepting blobs
+    if (nonDeleteBlobs.isNotEmpty) {
+      final limitCheck = await UsageService.checkCanPushBlobs(
+        session,
+        vaultId,
+        nonDeleteBlobs,
+      );
+
+      if (!limitCheck.allowed) {
+        throw UsageLimitException(
+          code: limitCheck.errorCode ?? 'LIMIT_EXCEEDED',
+          message: limitCheck.errorMessage ?? 'Usage limit exceeded',
+          currentUsage: limitCheck.currentUsage,
+          limit: limitCheck.limit,
+          tier: limitCheck.tier,
+          upgradeRequired: limitCheck.upgradeRequired,
+        );
+      }
+    }
+
     final now = DateTime.now().toUtc();
     final conflictIds = <String>[];
     var pushedCount = 0;
+    var bytesAdded = 0;
+    var blobsAdded = 0;
+    var blobsRemoved = 0;
 
     for (final blob in blobs) {
       // Ensure blob belongs to this vault
@@ -117,6 +149,20 @@ class SyncEndpoint extends Endpoint {
           continue;
         }
 
+        // Calculate size difference
+        final oldSize = existing.ciphertext.lengthInBytes +
+            existing.encryptedDek.lengthInBytes;
+        final newSize =
+            blob.ciphertext.lengthInBytes + blob.encryptedDek.lengthInBytes;
+        bytesAdded += newSize - oldSize;
+
+        // Track deletion
+        if (blob.isDeleted && !existing.isDeleted) {
+          blobsRemoved++;
+        } else if (!blob.isDeleted && existing.isDeleted) {
+          blobsAdded++;
+        }
+
         // Update existing blob
         final updated = existing.copyWith(
           ciphertext: blob.ciphertext,
@@ -128,6 +174,13 @@ class SyncEndpoint extends Endpoint {
         );
         await CipherBlob.db.updateRow(session, updated);
       } else {
+        // New blob
+        bytesAdded +=
+            blob.ciphertext.lengthInBytes + blob.encryptedDek.lengthInBytes;
+        if (!blob.isDeleted) {
+          blobsAdded++;
+        }
+
         // Insert new blob
         final newBlob = blob.copyWith(
           lastModified: now,
@@ -137,6 +190,15 @@ class SyncEndpoint extends Endpoint {
       }
       pushedCount++;
     }
+
+    // Update usage tracking
+    await UsageService.updateUsage(
+      session,
+      vaultId,
+      bytesAdded: bytesAdded,
+      blobsAdded: blobsAdded,
+      blobsRemoved: blobsRemoved,
+    );
 
     // Update checkpoint
     await _updateCheckpoint(session, vaultId, deviceId, now, pushedCount);

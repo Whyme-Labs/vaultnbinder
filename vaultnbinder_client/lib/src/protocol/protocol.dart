@@ -25,15 +25,16 @@ import 'sync_exception.dart' as _i12;
 import 'sync_request.dart' as _i13;
 import 'sync_response.dart' as _i14;
 import 'sync_result.dart' as _i15;
-import 'vault.dart' as _i16;
-import 'vault_account.dart' as _i17;
-import 'package:vaultnbinder_client/src/protocol/cloud_backup.dart' as _i18;
-import 'package:vaultnbinder_client/src/protocol/device.dart' as _i19;
-import 'package:vaultnbinder_client/src/protocol/cipher_blob.dart' as _i20;
+import 'usage_limit_exception.dart' as _i16;
+import 'vault.dart' as _i17;
+import 'vault_account.dart' as _i18;
+import 'package:vaultnbinder_client/src/protocol/cloud_backup.dart' as _i19;
+import 'package:vaultnbinder_client/src/protocol/device.dart' as _i20;
+import 'package:vaultnbinder_client/src/protocol/cipher_blob.dart' as _i21;
 import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
-    as _i21;
-import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
     as _i22;
+import 'package:serverpod_auth_core_client/serverpod_auth_core_client.dart'
+    as _i23;
 export 'auth_challenge.dart';
 export 'auth_exception.dart';
 export 'auth_token.dart';
@@ -48,6 +49,7 @@ export 'sync_exception.dart';
 export 'sync_request.dart';
 export 'sync_response.dart';
 export 'sync_result.dart';
+export 'usage_limit_exception.dart';
 export 'vault.dart';
 export 'vault_account.dart';
 export 'client.dart';
@@ -128,11 +130,14 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i15.SyncResult) {
       return _i15.SyncResult.fromJson(data) as T;
     }
-    if (t == _i16.Vault) {
-      return _i16.Vault.fromJson(data) as T;
+    if (t == _i16.UsageLimitException) {
+      return _i16.UsageLimitException.fromJson(data) as T;
     }
-    if (t == _i17.VaultAccount) {
-      return _i17.VaultAccount.fromJson(data) as T;
+    if (t == _i17.Vault) {
+      return _i17.Vault.fromJson(data) as T;
+    }
+    if (t == _i18.VaultAccount) {
+      return _i18.VaultAccount.fromJson(data) as T;
     }
     if (t == _i1.getType<_i2.AuthChallenge?>()) {
       return (data != null ? _i2.AuthChallenge.fromJson(data) : null) as T;
@@ -176,11 +181,15 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i1.getType<_i15.SyncResult?>()) {
       return (data != null ? _i15.SyncResult.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i16.Vault?>()) {
-      return (data != null ? _i16.Vault.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i16.UsageLimitException?>()) {
+      return (data != null ? _i16.UsageLimitException.fromJson(data) : null)
+          as T;
     }
-    if (t == _i1.getType<_i17.VaultAccount?>()) {
-      return (data != null ? _i17.VaultAccount.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i17.Vault?>()) {
+      return (data != null ? _i17.Vault.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i18.VaultAccount?>()) {
+      return (data != null ? _i18.VaultAccount.fromJson(data) : null) as T;
     }
     if (t == List<_i5.CipherBlob>) {
       return (data as List).map((e) => deserialize<_i5.CipherBlob>(e)).toList()
@@ -215,14 +224,14 @@ class Protocol extends _i1.SerializationManager {
           )
           as T;
     }
-    if (t == List<_i18.CloudBackup>) {
+    if (t == List<_i19.CloudBackup>) {
       return (data as List)
-              .map((e) => deserialize<_i18.CloudBackup>(e))
+              .map((e) => deserialize<_i19.CloudBackup>(e))
               .toList()
           as T;
     }
-    if (t == List<_i19.Device>) {
-      return (data as List).map((e) => deserialize<_i19.Device>(e)).toList()
+    if (t == List<_i20.Device>) {
+      return (data as List).map((e) => deserialize<_i20.Device>(e)).toList()
           as T;
     }
     if (t == List<String>) {
@@ -234,15 +243,15 @@ class Protocol extends _i1.SerializationManager {
               : null)
           as T;
     }
-    if (t == List<_i20.CipherBlob>) {
-      return (data as List).map((e) => deserialize<_i20.CipherBlob>(e)).toList()
+    if (t == List<_i21.CipherBlob>) {
+      return (data as List).map((e) => deserialize<_i21.CipherBlob>(e)).toList()
           as T;
     }
     try {
-      return _i21.Protocol().deserialize<T>(data, t);
+      return _i22.Protocol().deserialize<T>(data, t);
     } on _i1.DeserializationTypeNotFoundException catch (_) {}
     try {
-      return _i22.Protocol().deserialize<T>(data, t);
+      return _i23.Protocol().deserialize<T>(data, t);
     } on _i1.DeserializationTypeNotFoundException catch (_) {}
     return super.deserialize<T>(data, t);
   }
@@ -263,8 +272,9 @@ class Protocol extends _i1.SerializationManager {
       _i13.SyncRequest => 'SyncRequest',
       _i14.SyncResponse => 'SyncResponse',
       _i15.SyncResult => 'SyncResult',
-      _i16.Vault => 'Vault',
-      _i17.VaultAccount => 'VaultAccount',
+      _i16.UsageLimitException => 'UsageLimitException',
+      _i17.Vault => 'Vault',
+      _i18.VaultAccount => 'VaultAccount',
       _ => null,
     };
   }
@@ -310,16 +320,18 @@ class Protocol extends _i1.SerializationManager {
         return 'SyncResponse';
       case _i15.SyncResult():
         return 'SyncResult';
-      case _i16.Vault():
+      case _i16.UsageLimitException():
+        return 'UsageLimitException';
+      case _i17.Vault():
         return 'Vault';
-      case _i17.VaultAccount():
+      case _i18.VaultAccount():
         return 'VaultAccount';
     }
-    className = _i21.Protocol().getClassNameForObject(data);
+    className = _i22.Protocol().getClassNameForObject(data);
     if (className != null) {
       return 'serverpod_auth_idp.$className';
     }
-    className = _i22.Protocol().getClassNameForObject(data);
+    className = _i23.Protocol().getClassNameForObject(data);
     if (className != null) {
       return 'serverpod_auth_core.$className';
     }
@@ -374,19 +386,22 @@ class Protocol extends _i1.SerializationManager {
     if (dataClassName == 'SyncResult') {
       return deserialize<_i15.SyncResult>(data['data']);
     }
+    if (dataClassName == 'UsageLimitException') {
+      return deserialize<_i16.UsageLimitException>(data['data']);
+    }
     if (dataClassName == 'Vault') {
-      return deserialize<_i16.Vault>(data['data']);
+      return deserialize<_i17.Vault>(data['data']);
     }
     if (dataClassName == 'VaultAccount') {
-      return deserialize<_i17.VaultAccount>(data['data']);
+      return deserialize<_i18.VaultAccount>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       data['className'] = dataClassName.substring(19);
-      return _i21.Protocol().deserializeByClassName(data);
+      return _i22.Protocol().deserializeByClassName(data);
     }
     if (dataClassName.startsWith('serverpod_auth_core.')) {
       data['className'] = dataClassName.substring(20);
-      return _i22.Protocol().deserializeByClassName(data);
+      return _i23.Protocol().deserializeByClassName(data);
     }
     return super.deserializeByClassName(data);
   }

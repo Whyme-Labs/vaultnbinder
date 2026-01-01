@@ -559,6 +559,8 @@ class EndpointSync extends _i2.EndpointRef {
   ///
   /// Accepts a list of CipherBlobs to store/update on the server.
   /// Returns sync result with conflict information.
+  ///
+  /// Enforces storage limits based on account tier.
   _i3.Future<_i10.SyncResult> pushChanges({
     required String vaultId,
     required String deviceId,
