@@ -59,3 +59,15 @@ Pods/
 *.g.dart
 *.freezed.dart
 pubspec.lock
+
+# AI Model files (too large for git)
+assets/models/*.task
+assets/models/.cache/
+*.tar.gz
+
+# Node.js / Cloudflare
+node_modules/
+.wrangler/
+
+# Golden test outputs (generated, not source)
+test/golden/goldens/

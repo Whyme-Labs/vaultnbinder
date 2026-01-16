@@ -1,0 +1,4 @@
+class: TokenInfo
+fields:
+  vaultId: String
+  deviceId: String

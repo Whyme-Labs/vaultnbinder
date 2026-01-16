@@ -173,6 +173,104 @@ class CardsDao extends DatabaseAccessor<AppDatabase> with _$CardsDaoMixin {
       }).toList();
     });
   }
+
+  // ============================================================
+  // LIFE LOG QUERIES
+  // ============================================================
+
+  /// Watch all logged cards (where loggedAt is not null).
+  Stream<List<Card>> watchLoggedCards() {
+    return (select(cards)
+          ..where((c) => c.isDeleted.equals(false))
+          ..where((c) => c.loggedAt.isNotNull())
+          ..orderBy([(c) => OrderingTerm.desc(c.loggedAt)]))
+        .watch();
+  }
+
+  /// Get all logged cards.
+  Future<List<Card>> getLoggedCards() {
+    return (select(cards)
+          ..where((c) => c.isDeleted.equals(false))
+          ..where((c) => c.loggedAt.isNotNull())
+          ..orderBy([(c) => OrderingTerm.desc(c.loggedAt)]))
+        .get();
+  }
+
+  /// Watch logged cards for a specific month.
+  Stream<List<Card>> watchLoggedCardsForMonth(int year, int month) {
+    final startOfMonth = DateTime(year, month, 1);
+    final endOfMonth = DateTime(year, month + 1, 1);
+
+    return (select(cards)
+          ..where((c) => c.isDeleted.equals(false))
+          ..where((c) => c.loggedAt.isNotNull())
+          ..where(
+              (c) => c.loggedAt.isBiggerOrEqualValue(startOfMonth))
+          ..where((c) => c.loggedAt.isSmallerThanValue(endOfMonth))
+          ..orderBy([(c) => OrderingTerm.desc(c.loggedAt)]))
+        .watch();
+  }
+
+  /// Get logged cards for a specific date.
+  Future<List<Card>> getLoggedCardsForDate(DateTime date) {
+    final startOfDay = DateTime(date.year, date.month, date.day);
+    final endOfDay = DateTime(date.year, date.month, date.day + 1);
+
+    return (select(cards)
+          ..where((c) => c.isDeleted.equals(false))
+          ..where((c) => c.loggedAt.isNotNull())
+          ..where((c) => c.loggedAt.isBiggerOrEqualValue(startOfDay))
+          ..where((c) => c.loggedAt.isSmallerThanValue(endOfDay))
+          ..orderBy([(c) => OrderingTerm.desc(c.loggedAt)]))
+        .get();
+  }
+
+  /// Get distinct months that have logged cards.
+  ///
+  /// Returns a list of DateTime objects representing the first day of each month.
+  Future<List<DateTime>> getMonthsWithLoggedCards() async {
+    // Use raw SQL for date extraction since Drift doesn't have built-in
+    // functions for extracting year/month from datetime
+    final result = await customSelect(
+      '''
+      SELECT DISTINCT
+        strftime('%Y', datetime(logged_at / 1000, 'unixepoch')) as year,
+        strftime('%m', datetime(logged_at / 1000, 'unixepoch')) as month
+      FROM cards
+      WHERE is_deleted = 0 AND logged_at IS NOT NULL
+      ORDER BY year DESC, month DESC
+      ''',
+    ).get();
+
+    return result.map((row) {
+      final year = int.parse(row.read<String>('year'));
+      final month = int.parse(row.read<String>('month'));
+      return DateTime(year, month, 1);
+    }).toList();
+  }
+
+  /// Get dates in a month that have logged cards.
+  Future<Set<int>> getDaysWithLoggedCardsInMonth(int year, int month) async {
+    final startOfMonth = DateTime(year, month, 1);
+    final endOfMonth = DateTime(year, month + 1, 1);
+
+    final result = await customSelect(
+      '''
+      SELECT DISTINCT strftime('%d', datetime(logged_at / 1000, 'unixepoch')) as day
+      FROM cards
+      WHERE is_deleted = 0
+        AND logged_at IS NOT NULL
+        AND logged_at >= ?
+        AND logged_at < ?
+      ''',
+      variables: [
+        Variable.withInt(startOfMonth.millisecondsSinceEpoch),
+        Variable.withInt(endOfMonth.millisecondsSinceEpoch),
+      ],
+    ).get();
+
+    return result.map((row) => int.parse(row.read<String>('day'))).toSet();
+  }
 }
 
 /// Card with its optional canvas position.

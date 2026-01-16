@@ -187,8 +187,8 @@ class _CanvasBoardState extends ConsumerState<CanvasBoard> {
 
     return Transform(
       transform: Matrix4.identity()
-        ..translate(viewState.offsetX, viewState.offsetY)
-        ..scale(viewState.scale, viewState.scale),
+        ..translateByDouble(viewState.offsetX, viewState.offsetY, 0.0, 1.0)
+        ..scaleByDouble(viewState.scale, viewState.scale, 1.0, 1.0),
       child: Stack(
         clipBehavior: Clip.none,
         children: [

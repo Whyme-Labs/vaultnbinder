@@ -1,0 +1,11 @@
+### Information about the AI model download.
+class: ModelDownloadInfo
+fields:
+  ### The URL where the model can be downloaded from
+  url: String
+  ### Version of the model
+  version: String
+  ### Size of the model in bytes
+  sizeBytes: int
+  ### SHA256 checksum for integrity verification (optional)
+  checksum: String?

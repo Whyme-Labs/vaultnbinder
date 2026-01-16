@@ -74,7 +74,7 @@ class AuthEndpoint extends Endpoint {
   ///
   /// The client signs the challenge bytes with their Ed25519 private key.
   /// If the signature is valid, an access token is issued.
-  Future<Map<String, dynamic>> verifyChallenge(
+  Future<AuthResponse> verifyChallenge(
     Session session, {
     required String vaultId,
     required String deviceId,
@@ -100,9 +100,16 @@ class AuthEndpoint extends Endpoint {
       );
     }
 
-    // Verify challenge matches
-    final storedBytes = storedChallenge.challenge.buffer.asUint8List();
-    final providedBytes = challenge.buffer.asUint8List();
+    // Verify challenge matches (handle ByteData offset correctly)
+    final storedData = storedChallenge.challenge;
+    final storedBytes = storedData.buffer.asUint8List(
+      storedData.offsetInBytes,
+      storedData.lengthInBytes,
+    );
+    final providedBytes = challenge.buffer.asUint8List(
+      challenge.offsetInBytes,
+      challenge.lengthInBytes,
+    );
     if (!_constantTimeCompare(storedBytes, providedBytes)) {
       throw AuthException(
         code: 'CHALLENGE_MISMATCH',
@@ -123,9 +130,16 @@ class AuthEndpoint extends Endpoint {
       );
     }
 
-    // Verify signature
-    final publicKeyBytes = vault.publicKey!.buffer.asUint8List();
-    final signatureBytes = signature.buffer.asUint8List();
+    // Verify signature (handle ByteData offset correctly)
+    final pubKeyData = vault.publicKey!;
+    final publicKeyBytes = pubKeyData.buffer.asUint8List(
+      pubKeyData.offsetInBytes,
+      pubKeyData.lengthInBytes,
+    );
+    final signatureBytes = signature.buffer.asUint8List(
+      signature.offsetInBytes,
+      signature.lengthInBytes,
+    );
 
     final isValid = _verifySignature(
       storedBytes,
@@ -179,17 +193,17 @@ class AuthEndpoint extends Endpoint {
       vault.copyWith(lastAccessedAt: now),
     );
 
-    return {
-      'accessToken': tokenBase64,
-      'expiresIn': _tokenExpiry.inSeconds,
-      'tokenType': 'Bearer',
-    };
+    return AuthResponse(
+      accessToken: tokenBase64,
+      expiresIn: _tokenExpiry.inSeconds,
+      tokenType: 'Bearer',
+    );
   }
 
   /// Validate an access token.
   ///
   /// Returns the vault and device IDs if valid, throws if invalid.
-  Future<Map<String, String>> validateToken(
+  Future<TokenInfo> validateToken(
     Session session, {
     required String accessToken,
   }) async {
@@ -214,10 +228,10 @@ class AuthEndpoint extends Endpoint {
       );
     }
 
-    return {
-      'vaultId': storedToken.vaultId,
-      'deviceId': storedToken.deviceId,
-    };
+    return TokenInfo(
+      vaultId: storedToken.vaultId,
+      deviceId: storedToken.deviceId,
+    );
   }
 
   /// Revoke an access token.

@@ -1,0 +1,5 @@
+class: AuthResponse
+fields:
+  accessToken: String
+  expiresIn: int
+  tokenType: String

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../ai/presentation/screens/ai_assistant_screen.dart';
 import '../ai/presentation/screens/ai_settings_screen.dart';
 import '../features/binder/domain/entities/record_entity.dart';
 import '../features/onboarding/presentation/providers/onboarding_providers.dart';
@@ -24,6 +25,7 @@ import '../features/vault/presentation/providers/vault_providers.dart';
 import '../features/vault/presentation/screens/new_vault_setup_screen.dart';
 import '../features/vault/presentation/screens/restore_vault_screen.dart';
 import '../features/vault/presentation/screens/vault_unlock_screen.dart';
+import '../features/vault/presentation/screens/vault_upgrade_screen.dart';
 import 'routes.dart';
 import 'shell/main_shell.dart';
 
@@ -105,6 +107,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.unlock,
         name: 'unlock',
         builder: (context, state) => const VaultUnlockScreen(),
+      ),
+      GoRoute(
+        path: Routes.upgrade,
+        name: 'upgrade',
+        builder: (context, state) => const VaultUpgradeScreen(),
       ),
 
       // Main app shell with bottom navigation
@@ -223,7 +230,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.newCard,
         name: 'new-card',
-        builder: (context, state) => const CardEditorScreen(),
+        builder: (context, state) {
+          // Support extra data for life log mode
+          final extra = state.extra as Map<String, dynamic>?;
+          final lifeLog = extra?['lifeLog'] as bool? ?? false;
+          final date = extra?['date'] as DateTime?;
+          return CardEditorScreen(
+            initialLifeLogMode: lifeLog,
+            initialDate: date,
+          );
+        },
       ),
 
       // Settings
@@ -253,6 +269,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'search',
         builder: (context, state) => const SearchScreen(),
       ),
+
+      // AI Assistant
+      GoRoute(
+        path: Routes.aiAssistant,
+        name: 'ai-assistant',
+        builder: (context, state) => const AIAssistantScreen(),
+      ),
     ],
     errorBuilder: (context, state) => ErrorScreen(error: state.error),
   );
@@ -268,6 +291,10 @@ String? _handleUnlockedRedirect(String currentPath) {
       currentPath == Routes.unlock ||
       currentPath == Routes.onboarding) {
     return Routes.canvas;
+  }
+  // Allow upgrade screen when vault is unlocked
+  if (currentPath == Routes.upgrade) {
+    return null;
   }
   return null;
 }

@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../encryption/data/services/crypto_service.dart';
 import '../../../binder/domain/entities/record_entity.dart';
 import '../../../cards/domain/entities/card_entity.dart';
-import '../../../life_log/domain/entities/life_log_entry.dart';
+import '../../../life_log/domain/entities/life_log_entry.dart' as life_log;
 import '../../domain/entities/export_entities.dart';
 
 /// Service for creating and restoring encrypted backups.
@@ -28,7 +28,7 @@ class BackupService {
   Future<ExportResult> createBackup({
     required List<CardModel> cards,
     required List<RecordModel> records,
-    required List<LifeLogEntryModel> lifeLogEntries,
+    required List<life_log.LifeLogEntryModel> lifeLogEntries,
     required List<CardRecordLinkModel> links,
     required Uint8List vaultRootKey,
     String? customPassword,
@@ -257,7 +257,7 @@ class BackupData {
   final DateTime createdAt;
   final List<CardModel> cards;
   final List<RecordModel> records;
-  final List<LifeLogEntryModel> lifeLogEntries;
+  final List<life_log.LifeLogEntryModel> lifeLogEntries;
   final List<CardRecordLinkModel> links;
 
   const BackupData({
@@ -352,7 +352,7 @@ class BackupData {
     );
   }
 
-  static Map<String, dynamic> _lifeLogEntryToJson(LifeLogEntryModel entry) {
+  static Map<String, dynamic> _lifeLogEntryToJson(life_log.LifeLogEntryModel entry) {
     return {
       'id': entry.id,
       'title': entry.title,
@@ -367,15 +367,15 @@ class BackupData {
     };
   }
 
-  static LifeLogEntryModel _lifeLogEntryFromJson(Map<String, dynamic> json) {
-    return LifeLogEntryModel(
+  static life_log.LifeLogEntryModel _lifeLogEntryFromJson(Map<String, dynamic> json) {
+    return life_log.LifeLogEntryModel(
       id: json['id'] as String,
       title: json['title'] as String,
       content: json['content'] as String,
-      entryType: LifeLogEntryType.values.firstWhere((t) => t.name == json['entryType']),
+      entryType: life_log.LifeLogEntryType.values.firstWhere((t) => t.name == json['entryType']),
       entryDate: DateTime.parse(json['entryDate'] as String),
       mood: json['mood'] != null
-          ? Mood.values.firstWhere((m) => m.name == json['mood'])
+          ? life_log.Mood.values.firstWhere((m) => m.name == json['mood'])
           : null,
       location: json['location'] as String?,
       tags: (json['tags'] as List<dynamic>?)?.cast<String>() ?? [],

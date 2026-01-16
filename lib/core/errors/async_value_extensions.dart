@@ -54,7 +54,7 @@ extension AsyncValueUI<T> on AsyncValue<T> {
   /// Show a snackbar if there's an error.
   void showErrorIfNeeded(BuildContext context) {
     if (hasError) {
-      ErrorHandler().showErrorSnackbar(context, this.error, stackTrace);
+      ErrorHandler().showErrorSnackbar(context, error, stackTrace);
     }
   }
 
@@ -154,7 +154,7 @@ class LoadingOverlay extends StatelessWidget {
         child,
         if (isLoading)
           Container(
-            color: Colors.black.withOpacity(0.3),
+            color: Colors.black.withValues(alpha: 0.3),
             child: Center(
               child: Card(
                 child: Padding(

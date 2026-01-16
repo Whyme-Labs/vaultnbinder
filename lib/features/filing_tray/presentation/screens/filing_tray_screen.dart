@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../../ai/presentation/providers/ai_providers.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/archive_components.dart';
 import '../../../../routing/routes.dart';
+import '../../../../routing/shell/main_shell.dart';
 import '../../../binder/domain/entities/record_entity.dart';
-import '../../../binder/presentation/providers/record_providers.dart';
 import '../../../cards/domain/entities/card_entity.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../domain/entities/filing_suggestion_entity.dart';
@@ -14,81 +17,104 @@ import '../widgets/suggestion_card.dart';
 import '../widgets/manual_filing_sheet.dart';
 
 /// Filing Tray screen showing AI suggestions and manual filing.
+/// Heritage Archive design - organizing your documents with intelligence.
 class FilingTrayScreen extends ConsumerWidget {
   const FilingTrayScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final suggestionsAsync = ref.watch(pendingSuggestionsProvider);
     final unfiledCardsAsync = ref.watch(unfiledCardsProvider);
 
+    final brassColor = isDark ? ArchiveColors.agedBrass : ArchiveColors.brass;
+    final mutedColor = isDark ? ArchiveColors.fadedText : ArchiveColors.vaultBlack.withAlpha(153);
+    final backgroundColor = isDark ? ArchiveColors.deepArchive : ArchiveColors.archiveCream;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Filing Tray'),
-        actions: [
-          // AI Settings button
-          IconButton(
-            icon: const Icon(Icons.auto_awesome),
-            onPressed: () => context.push(Routes.aiSettings),
-            tooltip: 'AI Settings',
-          ),
-          IconButton(
-            icon: const Icon(Icons.info_outline),
-            onPressed: () => _showInfoDialog(context),
-            tooltip: 'About Filing Tray',
-          ),
-        ],
-      ),
+      backgroundColor: backgroundColor,
       body: DefaultTabController(
         length: 2,
-        child: Column(
+        child: Stack(
           children: [
-            TabBar(
-              tabs: [
-                Tab(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.auto_awesome, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('AI Suggestions'),
-                      suggestionsAsync.when(
-                        data: (suggestions) => suggestions.isNotEmpty
-                            ? _buildBadge(theme, suggestions.length)
-                            : const SizedBox.shrink(),
-                        loading: () => const SizedBox.shrink(),
-                        error: (_, __) => const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
-                ),
-                Tab(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.note_outlined, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('Unfiled Cards'),
-                      unfiledCardsAsync.when(
-                        data: (cards) => cards.isNotEmpty
-                            ? _buildBadge(theme, cards.length)
-                            : const SizedBox.shrink(),
-                        loading: () => const SizedBox.shrink(),
-                        error: (_, __) => const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
+            // Main content
+            Positioned.fill(
+              child: Column(
                 children: [
-                  _buildSuggestionsTab(context, ref, suggestionsAsync),
-                  _buildUnfiledCardsTab(context, ref, unfiledCardsAsync),
+                  // Space for header (SafeArea + header content + breathing room)
+                  const SizedBox(height: 120),
+                  // Inline tab bar - no app bar styling
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.screenPadding),
+                    child: TabBar(
+                      labelColor: brassColor,
+                      unselectedLabelColor: mutedColor,
+                      indicatorColor: brassColor,
+                      indicatorWeight: 2.5,
+                      dividerColor: Colors.transparent,
+                      labelStyle: AppTypography.sans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      unselectedLabelStyle: AppTypography.sans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      tabs: [
+                        Tab(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PhosphorIcon(PhosphorIconsRegular.sparkle, size: 18),
+                              const SizedBox(width: 8),
+                              const Text('AI Suggestions'),
+                              suggestionsAsync.when(
+                                data: (suggestions) => suggestions.isNotEmpty
+                                    ? _buildBadge(suggestions.length, brassColor)
+                                    : const SizedBox.shrink(),
+                                loading: () => const SizedBox.shrink(),
+                                error: (_, __) => const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Tab(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PhosphorIcon(PhosphorIconsRegular.note, size: 18),
+                              const SizedBox(width: 8),
+                              const Text('Unfiled'),
+                              unfiledCardsAsync.when(
+                                data: (cards) => cards.isNotEmpty
+                                    ? _buildBadge(cards.length, brassColor)
+                                    : const SizedBox.shrink(),
+                                loading: () => const SizedBox.shrink(),
+                                error: (_, __) => const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: [
+                        _buildSuggestionsTab(context, ref, suggestionsAsync, isDark),
+                        _buildUnfiledCardsTab(context, ref, unfiledCardsAsync, isDark),
+                      ],
+                    ),
+                  ),
                 ],
               ),
+            ),
+            // Archive Header overlay
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ArchiveHeader(title: 'Filing Tray'),
             ),
           ],
         ),
@@ -96,20 +122,20 @@ class FilingTrayScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildBadge(ThemeData theme, int count) {
+  Widget _buildBadge(int count, Color color) {
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primary,
+        color: color,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         count.toString(),
-        style: TextStyle(
-          color: theme.colorScheme.onPrimary,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
+        style: AppTypography.sans(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: ArchiveColors.vaultBlack,
         ),
       ),
     );
@@ -119,9 +145,8 @@ class FilingTrayScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AsyncValue<List<FilingSuggestionModel>> suggestionsAsync,
+    bool isDark,
   ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isAIReady = ref.watch(isAIReadyProvider);
     final analysisState = ref.watch(aiAnalysisNotifierProvider);
     final unfiledCardsAsync = ref.watch(unfiledCardsProvider);
@@ -138,53 +163,30 @@ class FilingTrayScreen extends ConsumerWidget {
                 isAIReady,
                 analysisState,
                 unfiledCardsAsync,
+                isDark,
               ),
             ),
 
             if (suggestions.isEmpty)
               SliverFillRemaining(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.auto_awesome_outlined,
-                        size: 64,
-                        color: colorScheme.primary.withAlpha(128),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No Suggestions',
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isAIReady
-                            ? 'Tap "Analyze" to generate AI suggestions'
-                            : 'Download the AI model to get smart suggestions',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      if (!isAIReady) ...[
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          onPressed: () => context.push(Routes.aiSettings),
-                          icon: const Icon(Icons.download),
-                          label: const Text('Set up AI'),
-                        ),
-                      ],
-                    ],
-                  ),
+                child: ArchiveEmptyState(
+                  icon: PhosphorIconsRegular.sparkle,
+                  title: 'No Suggestions',
+                  subtitle: isAIReady
+                      ? 'Tap "Analyze" to generate AI suggestions'
+                      : 'Download the AI model to get smart suggestions',
+                  buttonLabel: !isAIReady ? 'Set up AI' : null,
+                  onButtonPressed: !isAIReady
+                      ? () => context.push(Routes.aiSettings)
+                      : null,
                 ),
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(Spacing.screenPadding),
                 sliver: SliverList.separated(
                   itemCount: suggestions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  separatorBuilder: (_, __) => const SizedBox(height: Spacing.base),
                   itemBuilder: (context, index) {
                     final suggestion = suggestions[index];
                     return SuggestionCard(
@@ -199,10 +201,8 @@ class FilingTrayScreen extends ConsumerWidget {
           ],
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-        child: Text('Error loading suggestions: $error'),
-      ),
+      loading: () => const ArchiveLoadingState(message: 'Loading suggestions...'),
+      error: (error, _) => _buildErrorState(error, isDark),
     );
   }
 
@@ -212,18 +212,23 @@ class FilingTrayScreen extends ConsumerWidget {
     bool isAIReady,
     AIAnalysisState analysisState,
     AsyncValue<List<dynamic>> unfiledCardsAsync,
+    bool isDark,
   ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final brassColor = isDark ? ArchiveColors.agedBrass : ArchiveColors.brass;
+    final backgroundColor = isDark ? ArchiveColors.nightParchment : ArchiveColors.archiveCream;
+    final borderColor = isDark ? ArchiveColors.darkBorder : ArchiveColors.warmBorder;
+    final textColor = isDark ? ArchiveColors.creamText : ArchiveColors.vaultBlack;
+    final mutedColor = isDark ? ArchiveColors.fadedText : ArchiveColors.vaultBlack.withAlpha(153);
 
     // If analyzing, show progress
     if (analysisState.isAnalyzing) {
       return Container(
-        margin: const EdgeInsets.all(16),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.all(Spacing.screenPadding),
+        padding: const EdgeInsets.all(Spacing.base),
         decoration: BoxDecoration(
-          color: colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
+          color: brassColor.withAlpha(20),
+          borderRadius: Radii.cardRadius,
+          border: Border.all(color: brassColor.withAlpha(50), width: 1),
         ),
         child: Column(
           children: [
@@ -233,32 +238,35 @@ class FilingTrayScreen extends ConsumerWidget {
                   width: 24,
                   height: 24,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colorScheme.onPrimaryContainer,
+                    strokeWidth: 2.5,
+                    valueColor: AlwaysStoppedAnimation(brassColor),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Spacing.base),
                 Expanded(
                   child: Text(
                     'Analyzing cards...',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: colorScheme.onPrimaryContainer,
-                    ),
+                    style: AppTypography.titleMedium(color: textColor),
                   ),
                 ),
                 Text(
                   '${analysisState.processedCards}/${analysisState.totalCards}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onPrimaryContainer,
+                  style: AppTypography.mono(
+                    fontSize: 12,
+                    color: brassColor,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: analysisState.progress,
-              backgroundColor: colorScheme.primary.withAlpha(50),
-              color: colorScheme.primary,
+            const SizedBox(height: Spacing.base),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: analysisState.progress,
+                backgroundColor: brassColor.withAlpha(30),
+                valueColor: AlwaysStoppedAnimation(brassColor),
+                minHeight: 6,
+              ),
             ),
           ],
         ),
@@ -272,40 +280,60 @@ class FilingTrayScreen extends ConsumerWidget {
           if (cards.isEmpty) return const SizedBox.shrink();
 
           return Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.all(Spacing.screenPadding),
+            padding: const EdgeInsets.all(Spacing.base),
             decoration: BoxDecoration(
-              color: colorScheme.primaryContainer.withAlpha(50),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colorScheme.primaryContainer),
+              color: backgroundColor,
+              borderRadius: Radii.cardRadius,
+              border: Border.all(color: borderColor, width: 1),
+              boxShadow: isDark ? Shadows.subtleDark : Shadows.subtle,
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.auto_awesome,
-                  color: colorScheme.primary,
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: brassColor.withAlpha(20),
+                    borderRadius: Radii.buttonRadius,
+                  ),
+                  child: Center(
+                    child: PhosphorIcon(
+                      PhosphorIconsFill.sparkle,
+                      size: 22,
+                      color: brassColor,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: Spacing.base),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'AI Ready',
-                        style: theme.textTheme.titleSmall,
+                        style: AppTypography.titleMedium(color: textColor),
                       ),
                       Text(
                         '${cards.length} unfiled cards to analyze',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: AppTypography.caption(color: mutedColor),
                       ),
                     ],
                   ),
                 ),
                 FilledButton(
                   onPressed: () => _analyzeCards(ref, cards.cast<CardModel>()),
-                  child: const Text('Analyze'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: brassColor,
+                    foregroundColor: ArchiveColors.vaultBlack,
+                  ),
+                  child: Text(
+                    'Analyze',
+                    style: AppTypography.sans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -318,39 +346,59 @@ class FilingTrayScreen extends ConsumerWidget {
 
     // If AI is not ready, show setup prompt
     return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.all(Spacing.screenPadding),
+      padding: const EdgeInsets.all(Spacing.base),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        color: isDark ? ArchiveColors.wornLeather : ArchiveColors.parchment,
+        borderRadius: Radii.cardRadius,
+        border: Border.all(color: borderColor, width: 1),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.auto_awesome_outlined,
-            color: colorScheme.onSurfaceVariant,
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: mutedColor.withAlpha(20),
+              borderRadius: Radii.buttonRadius,
+            ),
+            child: Center(
+              child: PhosphorIcon(
+                PhosphorIconsRegular.sparkle,
+                size: 22,
+                color: mutedColor,
+              ),
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: Spacing.base),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'AI Not Set Up',
-                  style: theme.textTheme.titleSmall,
+                  style: AppTypography.titleMedium(color: textColor),
                 ),
                 Text(
                   'Download the model for smart suggestions',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  style: AppTypography.caption(color: mutedColor),
                 ),
               ],
             ),
           ),
           OutlinedButton(
             onPressed: () => context.push(Routes.aiSettings),
-            child: const Text('Set Up'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: brassColor,
+              side: BorderSide(color: brassColor),
+            ),
+            child: Text(
+              'Set Up',
+              style: AppTypography.sans(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -365,84 +413,148 @@ class FilingTrayScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AsyncValue<List<CardModel>> cardsAsync,
+    bool isDark,
   ) {
-    final theme = Theme.of(context);
+    final textColor = isDark ? ArchiveColors.creamText : ArchiveColors.vaultBlack;
+    final mutedColor = isDark ? ArchiveColors.fadedText : ArchiveColors.vaultBlack.withAlpha(153);
+    final backgroundColor = isDark ? ArchiveColors.nightParchment : ArchiveColors.archiveCream;
+    final borderColor = isDark ? ArchiveColors.darkBorder : ArchiveColors.warmBorder;
+    final brassColor = isDark ? ArchiveColors.agedBrass : ArchiveColors.brass;
 
     return cardsAsync.when(
       data: (cards) {
         if (cards.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.check_circle_outline,
-                  size: 64,
-                  color: Colors.green.withAlpha(180),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'All Caught Up!',
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'All your cards have been filed',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+          return ArchiveEmptyState(
+            icon: PhosphorIconsRegular.checkCircle,
+            title: 'All Caught Up!',
+            subtitle: 'All your cards have been filed',
           );
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(Spacing.screenPadding),
           itemCount: cards.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          separatorBuilder: (_, __) => const SizedBox(height: Spacing.compact),
           itemBuilder: (context, index) {
             final card = cards[index];
-            return Card(
-              child: ListTile(
-                leading: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
+            return Container(
+              decoration: BoxDecoration(
+                color: backgroundColor,
+                borderRadius: Radii.cardRadius,
+                border: Border.all(color: borderColor, width: 1),
+                boxShadow: isDark ? Shadows.subtleDark : Shadows.subtle,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: Radii.cardRadius,
+                child: InkWell(
+                  onTap: () => context.push('/card/${card.id}'),
+                  borderRadius: Radii.cardRadius,
+                  child: Padding(
+                    padding: const EdgeInsets.all(Spacing.base),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? ArchiveColors.wornLeather
+                                : ArchiveColors.parchment,
+                            borderRadius: Radii.buttonRadius,
+                          ),
+                          child: Center(
+                            child: PhosphorIcon(
+                              PhosphorIconsRegular.note,
+                              size: 22,
+                              color: mutedColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.base),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                card.title,
+                                style: AppTypography.titleMedium(color: textColor),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                card.preview,
+                                style: AppTypography.caption(color: mutedColor),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.compact),
+                        IconButton(
+                          onPressed: () => _showManualFilingSheet(context, ref, card),
+                          icon: PhosphorIcon(
+                            PhosphorIconsRegular.arrowRight,
+                            size: 20,
+                            color: brassColor,
+                          ),
+                          tooltip: 'File card',
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Icon(
-                    Icons.note_outlined,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
                 ),
-                title: Text(
-                  card.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  card.preview,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: () => _showManualFilingSheet(context, ref, card),
-                ),
-                onTap: () => context.push('/card/${card.id}'),
               ),
             );
           },
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-        child: Text('Error loading cards: $error'),
+      loading: () => const ArchiveLoadingState(message: 'Loading cards...'),
+      error: (error, _) => _buildErrorState(error, isDark),
+    );
+  }
+
+  Widget _buildErrorState(Object error, bool isDark) {
+    final errorColor = ArchiveColors.archiveRed;
+    final textColor = isDark ? ArchiveColors.fadedText : ArchiveColors.vaultBlack.withAlpha(153);
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Spacing.spacious),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: errorColor.withAlpha(20),
+                shape: BoxShape.circle,
+                border: Border.all(color: errorColor.withAlpha(40)),
+              ),
+              child: Center(
+                child: PhosphorIcon(
+                  PhosphorIconsRegular.warning,
+                  size: 32,
+                  color: errorColor,
+                ),
+              ),
+            ),
+            const SizedBox(height: Spacing.comfortable),
+            Text(
+              'Something went wrong',
+              style: AppTypography.headline(color: errorColor),
+            ),
+            const SizedBox(height: Spacing.compact),
+            Text(
+              '$error',
+              style: AppTypography.bodyMedium(color: textColor),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -452,7 +564,6 @@ class FilingTrayScreen extends ConsumerWidget {
     WidgetRef ref,
     FilingSuggestionModel suggestion,
   ) async {
-    // Show dialog to create/select record
     final result = await showDialog<String>(
       context: context,
       builder: (context) => _AcceptSuggestionDialog(suggestion: suggestion),
@@ -482,49 +593,13 @@ class FilingTrayScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (context) => ManualFilingSheet(cardId: card.id),
-    );
-  }
-
-  void _showInfoDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Filing Tray'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'The Filing Tray helps you organize your cards into records.',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 16),
-            Text('AI Suggestions:'),
-            Text(
-              'When enabled, the local AI (Gemma) analyzes your cards and suggests how to file them.',
-              style: TextStyle(fontSize: 14),
-            ),
-            SizedBox(height: 12),
-            Text('Unfiled Cards:'),
-            Text(
-              'Cards that are not linked to any records appear here for manual filing.',
-              style: TextStyle(fontSize: 14),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
     );
   }
 }
 
-/// Dialog for accepting a suggestion.
+/// Dialog for accepting a suggestion with Archive styling.
 class _AcceptSuggestionDialog extends ConsumerWidget {
   final FilingSuggestionModel suggestion;
 
@@ -532,36 +607,67 @@ class _AcceptSuggestionDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = isDark ? ArchiveColors.creamText : ArchiveColors.vaultBlack;
+    final mutedColor = isDark ? ArchiveColors.fadedText : ArchiveColors.vaultBlack.withAlpha(153);
+    final brassColor = isDark ? ArchiveColors.agedBrass : ArchiveColors.brass;
+    final backgroundColor = isDark ? ArchiveColors.wornLeather : ArchiveColors.parchment;
 
     return AlertDialog(
-      title: const Text('Accept Suggestion'),
+      title: Row(
+        children: [
+          PhosphorIcon(
+            PhosphorIconsRegular.checkCircle,
+            size: 24,
+            color: brassColor,
+          ),
+          const SizedBox(width: Spacing.base),
+          Text(
+            'Accept Suggestion',
+            style: AppTypography.headline(color: textColor),
+          ),
+        ],
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Create a new ${suggestion.suggestedRecordType.singularName} record from this card?',
+            style: AppTypography.bodyMedium(color: textColor),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Spacing.base),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(Spacing.base),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
+              color: backgroundColor,
+              borderRadius: Radii.cardRadius,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Suggested fields:',
-                  style: theme.textTheme.labelMedium,
+                  style: AppTypography.label(color: mutedColor),
                 ),
-                const SizedBox(height: 8),
-                ...suggestion.suggestedFields.fields.entries.map((e) => Text(
-                      '${e.key}: ${e.value}',
-                      style: theme.textTheme.bodySmall,
-                    )),
+                const SizedBox(height: Spacing.compact),
+                ...suggestion.suggestedFields.fields.entries.map((e) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        '${e.key}: ',
+                        style: AppTypography.caption(color: mutedColor),
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${e.value}',
+                          style: AppTypography.bodyMedium(color: textColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
               ],
             ),
           ),
@@ -570,15 +676,23 @@ class _AcceptSuggestionDialog extends ConsumerWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(
+            'Cancel',
+            style: AppTypography.sans(color: mutedColor),
+          ),
         ),
         FilledButton(
           onPressed: () {
-            // For now, just return a placeholder ID
-            // In real implementation, this would create the record first
             Navigator.pop(context, 'new-record-id');
           },
-          child: const Text('Create Record'),
+          style: FilledButton.styleFrom(
+            backgroundColor: brassColor,
+            foregroundColor: ArchiveColors.vaultBlack,
+          ),
+          child: Text(
+            'Create Record',
+            style: AppTypography.sans(fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );

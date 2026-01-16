@@ -7,6 +7,7 @@ abstract class Routes {
   static const setup = '/setup';
   static const restore = '/restore';
   static const unlock = '/unlock';
+  static const upgrade = '/upgrade';
 
   // Main views
   static const canvas = '/canvas';
@@ -25,4 +26,7 @@ abstract class Routes {
   static const settings = '/settings';
   static const aiSettings = '/settings/ai';
   static const export = '/export';
+
+  // AI Assistant
+  static const aiAssistant = '/ai-assistant';
 }

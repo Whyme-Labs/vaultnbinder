@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../../core/theme/design_tokens.dart';
 import '../../domain/entities/vault.dart';
 import '../providers/vault_providers.dart';
 import '../widgets/passcode_input.dart';
 
 /// Screen for unlocking an existing vault.
+/// Heritage Archive design - warm, premium, distinctive.
 class VaultUnlockScreen extends ConsumerStatefulWidget {
   const VaultUnlockScreen({super.key});
 
@@ -13,13 +16,35 @@ class VaultUnlockScreen extends ConsumerStatefulWidget {
   ConsumerState<VaultUnlockScreen> createState() => _VaultUnlockScreenState();
 }
 
-class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen> {
+class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen>
+    with SingleTickerProviderStateMixin {
   final _passcodeController = TextEditingController();
   String? _error;
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
     super.initState();
+    _animationController = AnimationController(
+      duration: AppDurations.slow,
+      vsync: this,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.1),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOutCubic,
+    ));
+
+    _animationController.forward();
+
     // Attempt biometric unlock on screen load
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _attemptBiometricUnlock();
@@ -29,6 +54,7 @@ class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen> {
   @override
   void dispose() {
     _passcodeController.dispose();
+    _animationController.dispose();
     super.dispose();
   }
 
@@ -45,6 +71,7 @@ class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen> {
   Widget build(BuildContext context) {
     final vaultState = ref.watch(vaultStateProvider);
     final isLoading = vaultState is VaultStateUnlocking;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Check biometrics availability
     final biometricsEnabled = switch (vaultState) {
@@ -66,111 +93,239 @@ class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen> {
       });
     }
 
+    // Colors
+    final backgroundColor = isDark ? ArchiveColors.deepArchive : ArchiveColors.archiveCream;
+    final textColor = isDark ? ArchiveColors.creamText : ArchiveColors.vaultBlack;
+    final mutedColor = isDark ? ArchiveColors.fadedText : ArchiveColors.vaultBlack.withAlpha(153);
+    final brassColor = isDark ? ArchiveColors.agedBrass : ArchiveColors.brass;
+
     return Scaffold(
+      backgroundColor: backgroundColor,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Spacer(),
-              // Logo/Icon
-              Icon(
-                Icons.lock,
-                size: 80,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 24),
-              // Title
-              Text(
-                'Welcome Back',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Spacing.comfortable),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Spacer(flex: 2),
+
+                  // Vault seal icon
+                  _buildVaultSeal(isDark, brassColor),
+
+                  const SizedBox(height: Spacing.spacious),
+
+                  // Title with serif typography
+                  Text(
+                    'VaultNBinder',
+                    style: AppTypography.display(color: textColor),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: Spacing.compact),
+                  Text(
+                    'Your secure archive awaits',
+                    style: AppTypography.bodyLarge(color: mutedColor),
+                    textAlign: TextAlign.center,
+                  ),
+
+                  const SizedBox(height: Spacing.dramatic),
+
+                  // Passcode input
+                  PasscodeInput(
+                    controller: _passcodeController,
+                    label: 'Passcode',
+                    onSubmitted: (_) => _unlock(),
+                    autofocus: !biometricsEnabled,
+                  ),
+
+                  // Error message
+                  AnimatedSize(
+                    duration: AppDurations.quick,
+                    child: _error != null
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: Spacing.base),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                PhosphorIcon(
+                                  PhosphorIconsRegular.warning,
+                                  size: 16,
+                                  color: ArchiveColors.archiveRed,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _error!,
+                                  style: AppTypography.bodyMedium(
+                                    color: ArchiveColors.archiveRed,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+
+                  const SizedBox(height: Spacing.comfortable),
+
+                  // Unlock button - Brass accent
+                  _buildUnlockButton(isLoading, brassColor, isDark),
+
+                  // Biometric button
+                  if (biometricsEnabled) ...[
+                    const SizedBox(height: Spacing.base),
+                    _buildBiometricButton(isLoading, brassColor, isDark),
+                  ],
+
+                  const Spacer(flex: 3),
+
+                  // Reset option - subtle at bottom
+                  Center(
+                    child: TextButton(
+                      onPressed: () => _showResetDialog(context),
+                      child: Text(
+                        'Forgot passcode?',
+                        style: AppTypography.bodyMedium(
+                          color: ArchiveColors.archiveRed.withAlpha(178),
+                        ),
+                      ),
                     ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Enter your passcode to unlock',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 48),
-
-              // Passcode input
-              PasscodeInput(
-                controller: _passcodeController,
-                label: 'Passcode',
-                onSubmitted: (_) => _unlock(),
-                autofocus: !biometricsEnabled,
-              ),
-
-              // Error message
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  _error!,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
 
-              const SizedBox(height: 24),
-
-              // Unlock button
-              FilledButton(
-                onPressed: isLoading ? null : _unlock,
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Unlock'),
-                ),
+                  const SizedBox(height: Spacing.comfortable),
+                ],
               ),
-
-              // Biometric button
-              if (biometricsEnabled) ...[
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: isLoading
-                      ? null
-                      : () {
-                          ref
-                              .read(vaultStateProvider.notifier)
-                              .unlockWithBiometrics();
-                        },
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: Text('Use Biometrics'),
-                  ),
-                ),
-              ],
-
-              const Spacer(),
-
-              // Reset option
-              TextButton(
-                onPressed: () => _showResetDialog(context),
-                child: Text(
-                  'Forgot passcode?',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVaultSeal(bool isDark, Color brassColor) {
+    final outerColor = isDark ? ArchiveColors.wornLeather : ArchiveColors.parchment;
+    final innerColor = isDark ? ArchiveColors.nightParchment : ArchiveColors.archiveCream;
+
+    return Center(
+      child: Container(
+        width: 120,
+        height: 120,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: outerColor,
+          border: Border.all(
+            color: brassColor.withAlpha(76),
+            width: 3,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: brassColor.withAlpha(30),
+              blurRadius: 24,
+              spreadRadius: 4,
+            ),
+          ],
+        ),
+        child: Center(
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: innerColor,
+              border: Border.all(
+                color: brassColor.withAlpha(50),
+                width: 2,
+              ),
+            ),
+            child: Center(
+              child: PhosphorIcon(
+                PhosphorIconsFill.lockKey,
+                size: 36,
+                color: brassColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnlockButton(bool isLoading, Color brassColor, bool isDark) {
+    return SizedBox(
+      height: 52,
+      child: FilledButton(
+        onPressed: isLoading ? null : _unlock,
+        style: FilledButton.styleFrom(
+          backgroundColor: brassColor,
+          foregroundColor: isDark ? ArchiveColors.deepArchive : ArchiveColors.vaultBlack,
+          shape: RoundedRectangleBorder(
+            borderRadius: Radii.buttonRadius,
+          ),
+        ),
+        child: isLoading
+            ? SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation(
+                    isDark ? ArchiveColors.deepArchive : ArchiveColors.vaultBlack,
+                  ),
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const PhosphorIcon(PhosphorIconsRegular.lockOpen, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Unlock',
+                    style: AppTypography.sans(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _buildBiometricButton(bool isLoading, Color brassColor, bool isDark) {
+    final borderColor = brassColor.withAlpha(178);
+    final textColor = brassColor;
+
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: isLoading
+            ? null
+            : () {
+                ref.read(vaultStateProvider.notifier).unlockWithBiometrics();
+              },
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textColor,
+          side: BorderSide(color: borderColor, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: Radii.buttonRadius,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            PhosphorIcon(PhosphorIconsRegular.fingerprint, size: 22, color: textColor),
+            const SizedBox(width: 8),
+            Text(
+              'Use Biometrics',
+              style: AppTypography.sans(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: textColor,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -197,7 +352,17 @@ class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Reset Vault?'),
+        title: Row(
+          children: [
+            PhosphorIcon(
+              PhosphorIconsRegular.warning,
+              size: 24,
+              color: ArchiveColors.archiveRed,
+            ),
+            const SizedBox(width: 12),
+            const Text('Reset Vault?'),
+          ],
+        ),
         content: const Text(
           'If you forgot your passcode, you can reset your vault. '
           'This will permanently delete all your data.\n\n'
@@ -210,7 +375,8 @@ class _VaultUnlockScreenState extends ConsumerState<VaultUnlockScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+              backgroundColor: ArchiveColors.archiveRed,
+              foregroundColor: Colors.white,
             ),
             onPressed: () {
               Navigator.pop(context);

@@ -61,6 +61,53 @@ final unfiledCardsCountProvider = Provider<int>((ref) {
   );
 });
 
+// ============================================================
+// LIFE LOG PROVIDERS
+// ============================================================
+
+/// Provider for watching all logged cards (cards with loggedAt set).
+final loggedCardsProvider = StreamProvider<List<CardModel>>((ref) {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.watchLoggedCards();
+});
+
+/// Provider for watching logged cards for a specific month.
+final loggedCardsForMonthProvider =
+    StreamProvider.family<List<CardModel>, ({int year, int month})>((ref, params) {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.watchLoggedCardsForMonth(params.year, params.month);
+});
+
+/// Provider for getting logged cards for a specific date.
+final loggedCardsForDateProvider =
+    FutureProvider.family<List<CardModel>, DateTime>((ref, date) async {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.getLoggedCardsForDate(date);
+});
+
+/// Provider for getting months that have logged cards.
+final monthsWithLoggedCardsProvider = FutureProvider<List<DateTime>>((ref) async {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.getMonthsWithLoggedCards();
+});
+
+/// Provider for getting days in a month that have logged cards.
+final daysWithLoggedCardsInMonthProvider =
+    FutureProvider.family<Set<int>, ({int year, int month})>((ref, params) async {
+  final repository = ref.watch(cardRepositoryProvider);
+  return repository.getDaysWithLoggedCardsInMonth(params.year, params.month);
+});
+
+/// Provider for logged cards count.
+final loggedCardsCountProvider = Provider<int>((ref) {
+  final loggedCards = ref.watch(loggedCardsProvider);
+  return loggedCards.when(
+    data: (cards) => cards.length,
+    loading: () => 0,
+    error: (_, __) => 0,
+  );
+});
+
 /// Notifier for card operations.
 ///
 /// Handles card CRUD operations and queues changes for sync.
@@ -168,6 +215,14 @@ class CardNotifier extends StateNotifier<AsyncValue<void>> {
           'filingStatus': card.filingStatus.name,
           'createdAt': card.createdAt.toIso8601String(),
           'updatedAt': card.updatedAt.toIso8601String(),
+          // Life log fields
+          if (card.loggedAt != null)
+            'loggedAt': card.loggedAt!.toIso8601String(),
+          if (card.logTitle != null) 'logTitle': card.logTitle,
+          if (card.location != null) 'location': card.location,
+          if (card.mood != null) 'mood': card.mood!.name,
+          if (card.tags.isNotEmpty) 'tags': card.tags,
+          if (card.logCategory != null) 'logCategory': card.logCategory!.name,
         },
       );
     } catch (e) {
@@ -213,10 +268,13 @@ class CanvasViewState {
   final double offsetY;
   final bool isPanning;
 
+  /// Default Y offset to account for the header (100px header + some padding)
+  static const double defaultOffsetY = 120.0;
+
   const CanvasViewState({
     this.scale = 1.0,
     this.offsetX = 0.0,
-    this.offsetY = 0.0,
+    this.offsetY = defaultOffsetY,
     this.isPanning = false,
   });
 
@@ -259,7 +317,12 @@ class CanvasViewStateNotifier extends StateNotifier<CanvasViewState> {
   }
 
   void reset() {
-    state = const CanvasViewState();
+    state = const CanvasViewState(
+      scale: 1.0,
+      offsetX: 0.0,
+      offsetY: CanvasViewState.defaultOffsetY,
+      isPanning: false,
+    );
   }
 
   void zoomIn() {

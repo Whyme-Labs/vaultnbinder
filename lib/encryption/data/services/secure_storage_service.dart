@@ -1,10 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Keys for secure storage access.
+class SecureStorageKeys {
+  static const String authPrivateKey = 'auth_private_key';
+  static const String authPublicKey = 'auth_public_key';
+  static const String encryptedVrkBackup = 'encrypted_vrk_backup';
+  static const String vaultUpgraded = 'vault_upgraded';
+}
 
 /// Service for OS-level secure storage (Keychain/Keystore).
 ///
@@ -124,6 +131,8 @@ class SecureStorageService {
   static const _vrkVerificationKey = 'vrk_verification';
   static const _authPublicKeyKey = 'auth_public_key';
   static const _authPrivateKeyKey = 'auth_private_key';
+  static const _encryptedVrkBackupKey = 'encrypted_vrk_backup';
+  static const _vaultUpgradedKey = 'vault_upgraded';
 
   // ============================================================
   // VAULT ROOT KEY
@@ -279,6 +288,37 @@ class SecureStorageService {
     final encoded = await _read(_authPrivateKeyKey);
     if (encoded == null) return null;
     return base64Decode(encoded);
+  }
+
+  // ============================================================
+  // ENCRYPTED VRK BACKUP (for seed phrase recovery)
+  // ============================================================
+
+  /// Store encrypted VRK backup (for legacy vault upgrades).
+  Future<void> storeEncryptedVrkBackup(Uint8List encryptedVrk) async {
+    await _write(_encryptedVrkBackupKey, base64Encode(encryptedVrk));
+  }
+
+  /// Get encrypted VRK backup.
+  Future<Uint8List?> getEncryptedVrkBackup() async {
+    final encoded = await _read(_encryptedVrkBackupKey);
+    if (encoded == null) return null;
+    return base64Decode(encoded);
+  }
+
+  // ============================================================
+  // VAULT UPGRADED FLAG
+  // ============================================================
+
+  /// Mark vault as upgraded to seed phrase system.
+  Future<void> setVaultUpgraded(bool upgraded) async {
+    await _write(_vaultUpgradedKey, upgraded.toString());
+  }
+
+  /// Check if vault has been upgraded.
+  Future<bool> isVaultUpgraded() async {
+    final value = await _read(_vaultUpgradedKey);
+    return value == 'true';
   }
 
   // ============================================================

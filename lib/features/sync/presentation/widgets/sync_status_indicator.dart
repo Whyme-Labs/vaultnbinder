@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../routing/routes.dart';
 import '../../data/services/sync_manager.dart';
 import '../providers/sync_providers.dart';
 
@@ -130,10 +132,39 @@ class SyncStatusIndicator extends ConsumerWidget {
   }
 
   Future<void> _triggerSync(BuildContext context, WidgetRef ref) async {
+    final syncState = ref.read(syncManagerNotifierProvider);
     final notifier = ref.read(syncManagerNotifierProvider.notifier);
+
+    // If there's an auth error, try reloading auth keys first (in case of recent upgrade)
+    if (syncState.status == SyncManagerStatus.error &&
+        _isAuthError(syncState.errorMessage)) {
+      // Try to reload auth keys from storage (might be available after upgrade)
+      final reloaded = await notifier.reloadAuthAndAuthenticate();
+      if (!reloaded) {
+        if (context.mounted) _showUpgradePrompt(context);
+        return;
+      }
+      // If reload succeeded, continue with sync
+    }
+
+    // If not authenticated, try reloading auth keys first
+    if (!syncState.isAuthenticated) {
+      final reloaded = await notifier.reloadAuthAndAuthenticate();
+      if (!reloaded) {
+        if (context.mounted) _showUpgradePrompt(context);
+        return;
+      }
+    }
+
     final result = await notifier.sync();
 
     if (context.mounted) {
+      // Check if the error is an auth error
+      if (!result.success && _isAuthError(result.errorMessage)) {
+        _showUpgradePrompt(context);
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -145,6 +176,40 @@ class SyncStatusIndicator extends ConsumerWidget {
         ),
       );
     }
+  }
+
+  bool _isAuthError(String? errorMessage) {
+    if (errorMessage == null) return false;
+    return errorMessage.contains('DEVICE_NOT_AUTHORIZED') ||
+        errorMessage.contains('not authorized') ||
+        errorMessage.contains('auth') ||
+        errorMessage.contains('No auth key');
+  }
+
+  void _showUpgradePrompt(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Enable Cloud Sync'),
+        content: const Text(
+          'To sync your vault across devices, you need to set up a recovery phrase. '
+          'This is a one-time upgrade that takes about a minute.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              context.push(Routes.upgrade);
+            },
+            child: const Text('Set Up Now'),
+          ),
+        ],
+      ),
+    );
   }
 }
 

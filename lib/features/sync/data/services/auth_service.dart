@@ -74,7 +74,12 @@ class AuthService {
     );
 
     // Step 2: Sign the challenge
-    final challengeBytes = challenge.challenge.buffer.asUint8List();
+    // Use proper ByteData extraction to handle offset correctly
+    final challengeData = challenge.challenge;
+    final challengeBytes = challengeData.buffer.asUint8List(
+      challengeData.offsetInBytes,
+      challengeData.lengthInBytes,
+    );
     final signature = _seedPhraseService.signMessage(
       challengeBytes,
       authPrivateKey,
@@ -88,8 +93,8 @@ class AuthService {
       signature: ByteData.sublistView(signature),
     );
 
-    final accessToken = result['accessToken'] as String;
-    final expiresIn = result['expiresIn'] as int;
+    final accessToken = result.accessToken;
+    final expiresIn = result.expiresIn;
 
     // Store the token
     _currentToken = AuthToken(

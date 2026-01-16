@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -247,6 +246,23 @@ class SyncManagerNotifier extends StateNotifier<SyncManagerState> {
   /// Perform a manual sync.
   Future<SyncOperationResult> sync() async {
     return await _manager.performSync();
+  }
+
+  /// Reload auth key from storage and re-authenticate.
+  ///
+  /// Call this after vault upgrade to pick up the new auth key.
+  Future<bool> reloadAuthAndAuthenticate() async {
+    debugPrint('SyncManagerNotifier: Reloading auth key...');
+    final secureStorage = _ref.read(secureStorageServiceProvider);
+    final authPrivateKey = await secureStorage.getAuthPrivateKey();
+
+    if (authPrivateKey == null) {
+      debugPrint('SyncManagerNotifier: No auth key found');
+      return false;
+    }
+
+    _manager.updateAuthPrivateKey(authPrivateKey);
+    return await _manager.reauthenticate();
   }
 
   /// Queue a card change for sync.

@@ -1,14 +1,38 @@
 # VaultNBinder
 
-An encrypted personal vault app with local-first E2EE architecture. Capture thoughts on a freeform Canvas, organize them into a structured Binder, and track life events in a Timeline - all with zero-knowledge encryption.
+### Your Encrypted Life Butler
+
+> **Flutter Butler Hackathon 2026 Entry** | Built with Flutter + Serverpod
+
+A zero-knowledge personal vault with on-device AI. Capture thoughts on a freeform **Canvas**, organize them into a structured **Binder**, track life events in a **Timeline** - all with end-to-end encryption where even the server can't read your data.
+
+**Live Demo:** [vaultnbinder.serverpod.space](https://vaultnbinder.serverpod.space/) | **API:** [vaultnbinder.api.serverpod.space](https://vaultnbinder.api.serverpod.space/)
+
+---
+
+### Why VaultNBinder?
+
+| Problem | Our Solution |
+|---------|--------------|
+| Cloud apps read your data | **Zero-knowledge server** - stores only encrypted blobs |
+| AI assistants send data to the cloud | **On-device AI** - Gemma runs 100% locally |
+| Important info scattered everywhere | **Three integrated views** - Canvas, Binder, Life Log |
+| Generic app design | **Heritage Archive** - warm, premium aesthetic |
+
+---
 
 ## Features
 
 - **Canvas**: Padlet-like freeform workspace for brain-dumping Cards
 - **Binder**: Structured "Where Everything Is" index with Records (Assets, Liabilities, Coverage, Contacts, etc.)
-- **Life Log**: Timeline view for diary/life events
+- **Life Log**: Timeline view for diary/life events (unified with Cards - any card can be logged)
+- **Unified Card System**: Cards can optionally be added to Life Log with date, mood, location, and tags
+- **Context-Aware FAB**: + button adapts to current view (Life Log adds logged cards, elsewhere quick capture)
 - **E2EE**: End-to-end encryption - your data never leaves your device unencrypted
 - **Local-first**: Works fully offline
+- **Private AI Assistant**: On-device AI concierge with access to all your data (Gemma 3 Nano)
+- **Smart Tagging**: AI-powered tag and category suggestions
+- **Summarization**: Generate digests from notes and life log entries
 - **Just-in-Case Pack**: Export for emergencies (redacted print + encrypted archive)
 
 ## Tech Stack
@@ -21,7 +45,8 @@ An encrypted personal vault app with local-first E2EE architecture. Capture thou
 | Encryption | cryptography (Argon2id + XChaCha20-Poly1305) |
 | Navigation | go_router |
 | Backend | Serverpod Cloud (ciphertext-only sync) |
-| Local AI | flutter_gemma (planned) |
+| Local AI | flutter_gemma (Gemma 3 Nano, bundled in assets) |
+| Voice | speech_to_text (on-device STT) |
 
 ## Project Structure (Monorepo)
 
@@ -54,6 +79,21 @@ lib/
 │       ├── app_lifecycle_observer.dart
 │       ├── error_boundary.dart
 │       └── splash_screen.dart
+├── ai/                      # Private AI Assistant
+│   ├── domain/
+│   │   └── entities/
+│   │       ├── ai_entities.dart
+│   │       └── assistant_entities.dart
+│   ├── data/services/
+│   │   ├── gemma_service.dart
+│   │   ├── ai_assistant_service.dart
+│   │   ├── tagging_service.dart
+│   │   └── summarization_service.dart
+│   └── presentation/
+│       ├── providers/ai_providers.dart
+│       └── screens/
+│           ├── ai_assistant_screen.dart
+│           └── ai_settings_screen.dart
 ├── encryption/              # E2EE layer
 │   ├── data/services/
 │   │   ├── crypto_service.dart
@@ -399,6 +439,63 @@ serverpod generate
 - [x] Hide content in app switcher option
 - [x] Splash screen
 
+### Phase 12: Private AI Assistant (Complete)
+- [x] Gemma 3 Nano model bundled in app assets
+- [x] GemmaService with asset-based installation
+- [x] AIAssistantService with context injection from user data
+- [x] TaggingService for smart tag suggestions
+- [x] SummarizationService for note/life log digests
+- [x] AI Assistant chat screen with streaming responses
+- [x] AI button in main app bar
+- [x] AI settings screen with model management
+- [ ] SemanticSearchService (natural language search) - planned
+- [ ] TranscriptionService (voice to text) - planned
+
+## Design System: Heritage Archive
+
+VaultNBinder features a distinctive "Heritage Archive" design system that avoids generic tech aesthetics. The design is inspired by archival libraries, premium stationery, and brass fixtures.
+
+### Design Philosophy
+
+- **Warm Security**: Feel protected without feeling clinical
+- **Tactile Digital**: Textures and depth that invite interaction
+- **Quiet Confidence**: Premium without being pretentious
+- **Living Archive**: Grows with you, tells your story
+
+### Color Palette
+
+| Category | Light Mode | Dark Mode |
+|----------|------------|-----------|
+| Background | Archive Cream `#FAF7F2` | Deep Archive `#0F0D0A` |
+| Text | Vault Black `#1A1814` | Cream Text `#F5F0E8` |
+| Primary Accent | Brass `#C9A227` | Aged Brass `#D4B84B` |
+| Secondary | Ink Blue `#2C3E50` | Slate Blue `#8BA5C2` |
+| Cards | Parchment `#F5F0E8` | Night Parchment `#1A1814` |
+
+### Typography
+
+- **Headlines**: Source Serif 4 (elegant, editorial serif)
+- **Body/UI**: DM Sans (geometric but warm sans-serif)
+- **Code/Credentials**: JetBrains Mono
+
+### Record Type Colors
+
+| Type | Color | Meaning |
+|------|-------|---------|
+| Asset | Moss Green `#4A7C59` | Growth, wealth |
+| Liability | Muted Burgundy `#8B4D57` | Attention without alarm |
+| Coverage | Slate Blue `#4A6B8A` | Protection |
+| Contact | Warm Taupe `#7A6B5A` | Human connection |
+| Medical | Dusty Lavender `#6B5A7A` | Care |
+| Credential | Amber `#8A6B4A` | Value, access |
+| Document | Sage `#5A6B6B` | Neutral storage |
+
+### Design Files
+
+- `lib/core/theme/app_theme.dart` - Full theme configuration
+- `lib/core/theme/design_tokens.dart` - Colors, spacing, typography tokens
+- `DESIGN_SYSTEM.md` - Complete design system documentation
+
 ## Architecture Decisions
 
 | Decision | Choice | Rationale |
@@ -407,6 +504,101 @@ serverpod generate
 | Key Derivation | Argon2id | Memory-hard, resistant to GPU attacks |
 | State Management | Riverpod | Type-safe, testable, async-friendly |
 | Database | Drift + SQLCipher | Reactive, type-safe, encrypted |
+| On-Device AI | Gemma 3 Nano | Privacy-first, ~800MB model, runs offline |
+| Design System | Heritage Archive | Warm, distinctive, avoids generic tech aesthetics |
+| Typography | Google Fonts (Source Serif 4 + DM Sans) | Premium feel, excellent readability |
+| Icons | Phosphor Icons | Consistent, flexible, warmer than Material |
+
+## Private AI Assistant
+
+The app includes a fully private, on-device AI assistant powered by Gemma 3 Nano:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  AI Assistant Architecture                                   │
+│                                                              │
+│  Assets:                                                     │
+│  └─ models/gemma-3n-E2B-it-int4.task (~800MB)               │
+│                                                              │
+│  Services:                                                   │
+│  ├─ GemmaService (model loading from asset)                 │
+│  ├─ AIAssistantService (chat + context injection)           │
+│  ├─ TaggingService (smart tags)                             │
+│  └─ SummarizationService (digests)                          │
+│                                                              │
+│  Features:                                                   │
+│  ├─ Context-aware chat (accesses cards/records)             │
+│  ├─ Smart tag suggestions for content                        │
+│  ├─ Category detection for life log entries                  │
+│  └─ Daily/weekly digest generation                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Privacy Guarantees:**
+- All AI processing runs 100% on-device
+- No data sent to external servers
+- Model bundled in app assets, no network required
+- Context built from decrypted data in memory only
+
+### AI Model Hosting (Desktop)
+
+On iOS/Android, the model is loaded directly from bundled assets. On desktop (macOS/Windows/Linux), `flutter_gemma` doesn't support `fromAsset()`, so the model must be downloaded from the network.
+
+**Model Configuration:**
+
+The app fetches the model URL from the Serverpod backend via the `model` endpoint. Update the URL in `vaultnbinder_server/lib/src/endpoints/model_endpoint.dart`:
+
+```dart
+const modelUrl = String.fromEnvironment(
+  'AI_MODEL_URL',
+  defaultValue: 'https://storage.googleapis.com/vaultnbinder-models/gemma-3n-E2B-it-int4.task',
+);
+```
+
+**Hosting Options:**
+
+1. **Google Cloud Storage (Recommended)**
+   ```bash
+   # Create bucket
+   gsutil mb gs://vaultnbinder-models
+
+   # Upload model file (2.9GB)
+   gsutil cp assets/models/gemma-3n-E2B-it-int4.task gs://vaultnbinder-models/
+
+   # Make publicly readable
+   gsutil acl ch -u AllUsers:R gs://vaultnbinder-models/gemma-3n-E2B-it-int4.task
+
+   # The URL will be:
+   # https://storage.googleapis.com/vaultnbinder-models/gemma-3n-E2B-it-int4.task
+   ```
+
+2. **AWS S3**
+   ```bash
+   # Create bucket and upload
+   aws s3 cp assets/models/gemma-3n-E2B-it-int4.task s3://your-bucket/models/
+
+   # Enable public read access via bucket policy
+   ```
+
+3. **Cloudflare R2**
+   - Free egress, great for large file downloads
+   - Compatible with S3 API
+
+**After Uploading:**
+
+1. Update the model URL in `model_endpoint.dart`
+2. Deploy to Serverpod Cloud:
+   ```bash
+   cd vaultnbinder_server
+   scloud deploy
+   ```
+
+**Fallback Behavior:**
+
+If the server is unavailable, the app falls back to Google's 800MB Gemma 3 1B model:
+```
+https://storage.googleapis.com/mediapipe-assets/gemma3-1b-it-int4.task
+```
 
 ## License
 

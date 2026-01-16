@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/card_entity.dart';
 import '../providers/card_providers.dart';
@@ -17,10 +16,12 @@ class QuickCaptureSheet extends ConsumerStatefulWidget {
 }
 
 class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
-  final _controller = TextEditingController();
-  final _focusNode = FocusNode();
+  final _titleController = TextEditingController();
+  final _contentController = TextEditingController();
+  final _titleFocusNode = FocusNode();
   late CardType _selectedType;
   bool _isSaving = false;
+  bool _addToLifeLog = false;
 
   bool get _isEditMode => widget.cardToEdit != null;
 
@@ -29,20 +30,23 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
     super.initState();
     // Initialize with existing card data if editing
     if (widget.cardToEdit != null) {
-      _controller.text = widget.cardToEdit!.content;
+      _titleController.text = widget.cardToEdit!.logTitle ?? '';
+      _contentController.text = widget.cardToEdit!.content;
       _selectedType = widget.cardToEdit!.cardType;
+      _addToLifeLog = widget.cardToEdit!.isLogged;
     } else {
       _selectedType = CardType.text;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNode.requestFocus();
+      _titleFocusNode.requestFocus();
     });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
-    _focusNode.dispose();
+    _titleController.dispose();
+    _contentController.dispose();
+    _titleFocusNode.dispose();
     super.dispose();
   }
 
@@ -91,14 +95,32 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            // Text input
+            // Title input
             TextField(
-              controller: _controller,
-              focusNode: _focusNode,
+              controller: _titleController,
+              focusNode: _titleFocusNode,
+              decoration: InputDecoration(
+                hintText: 'Title (optional)',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHighest,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            // Content input
+            TextField(
+              controller: _contentController,
               minLines: 3,
               maxLines: 6,
               decoration: InputDecoration(
-                hintText: _isEditMode ? 'Edit your thought...' : 'Capture your thought...',
+                hintText: _isEditMode ? 'Edit your thought...' : 'What\'s on your mind?',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -108,39 +130,58 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _saveCard(),
             ),
-            const SizedBox(height: 16),
-            // Actions
-            Row(
-              children: [
-                // Expand to full editor
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    if (_isEditMode) {
-                      context.push('/card/${widget.cardToEdit!.id}');
-                    } else {
-                      context.push('/card/new');
-                    }
-                  },
-                  icon: const Icon(Icons.open_in_full, size: 18),
-                  label: const Text('Expand'),
+            const SizedBox(height: 12),
+            // Add to Life Log toggle
+            InkWell(
+              onTap: () => setState(() => _addToLifeLog = !_addToLifeLog),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      _addToLifeLog ? Icons.book : Icons.book_outlined,
+                      size: 20,
+                      color: _addToLifeLog
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Add to Life Log',
+                      style: TextStyle(
+                        color: _addToLifeLog
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: _addToLifeLog ? FontWeight.w600 : null,
+                      ),
+                    ),
+                    const Spacer(),
+                    Switch(
+                      value: _addToLifeLog,
+                      onChanged: (v) => setState(() => _addToLifeLog = v),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                // Save button
-                FilledButton.icon(
-                  onPressed: _isSaving ? null : _saveCard,
-                  icon: _isSaving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(Icons.check, size: 18),
-                  label: Text(_isEditMode ? 'Update' : 'Save'),
-                ),
-              ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Save button
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _isSaving ? null : _saveCard,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.check, size: 18),
+                label: Text(_isEditMode ? 'Update' : 'Save'),
+              ),
             ),
           ],
         ),
@@ -149,7 +190,8 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
   }
 
   Future<void> _saveCard() async {
-    final content = _controller.text.trim();
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
     if (content.isEmpty) {
       return;
     }
@@ -159,11 +201,21 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
     try {
       if (_isEditMode) {
         // Update existing card
+        final card = widget.cardToEdit!;
+        final wasLogged = card.isLogged;
         await ref.read(cardNotifierProvider.notifier).updateCard(
-              widget.cardToEdit!.id,
+              card.id,
               UpdateCardInput(
                 content: content,
                 cardType: _selectedType,
+                // Title is always saved
+                logTitle: title.isNotEmpty ? title : null,
+                clearLogTitle: title.isEmpty && card.logTitle != null,
+                // Life log fields - use card's createdAt as default loggedAt date
+                loggedAt: _addToLifeLog ? (card.loggedAt ?? card.createdAt) : null,
+                clearLoggedAt: !_addToLifeLog && wasLogged,
+                logCategory: _addToLifeLog ? (card.logCategory ?? LifeLogCategory.diary) : null,
+                clearLogCategory: !_addToLifeLog && wasLogged,
               ),
             );
       } else {
@@ -172,6 +224,11 @@ class _QuickCaptureSheetState extends ConsumerState<QuickCaptureSheet> {
               CreateCardInput(
                 content: content,
                 cardType: _selectedType,
+                // Title is always saved
+                logTitle: title.isNotEmpty ? title : null,
+                // Add to life log if toggled
+                loggedAt: _addToLifeLog ? DateTime.now() : null,
+                logCategory: _addToLifeLog ? LifeLogCategory.diary : null,
               ),
             );
       }

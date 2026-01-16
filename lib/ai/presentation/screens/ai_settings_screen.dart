@@ -161,6 +161,7 @@ class _AISettingsScreenState extends ConsumerState<AISettingsScreen> {
         statusColor = Colors.green;
         statusIcon = Icons.check_circle;
       case AIModelStatus.downloading:
+      case AIModelStatus.installing:
       case AIModelStatus.loading:
         statusColor = Colors.orange;
         statusIcon = Icons.hourglass_empty;
@@ -216,16 +217,32 @@ class _AISettingsScreenState extends ConsumerState<AISettingsScreen> {
                 ),
               ],
             ),
-            if (state.status == AIModelStatus.downloading) ...[
+            if (state.status == AIModelStatus.downloading ||
+                state.status == AIModelStatus.installing) ...[
               const SizedBox(height: 16),
               LinearProgressIndicator(
-                value: state.downloadProgress,
+                value: state.downloadProgress > 0 ? state.downloadProgress : null,
                 backgroundColor: colorScheme.surfaceContainerHighest,
               ),
               const SizedBox(height: 8),
-              Text(
-                '${(state.downloadProgress * 100).toStringAsFixed(0)}% downloaded',
-                style: theme.textTheme.bodySmall,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    state.status == AIModelStatus.installing
+                        ? '${(state.downloadProgress * 100).toStringAsFixed(0)}% installing...'
+                        : '${state.downloadedSizeString} / ${state.totalSizeString}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (state.downloadSpeedString.isNotEmpty)
+                    Text(
+                      state.downloadSpeedString,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                ],
               ),
             ],
             if (state.errorMessage != null) ...[
@@ -362,15 +379,23 @@ class _AISettingsScreenState extends ConsumerState<AISettingsScreen> {
     switch (state.status) {
       case AIModelStatus.notDownloaded:
         return FilledButton.icon(
-          onPressed: () => _downloadModel(model),
-          icon: const Icon(Icons.download, size: 18),
-          label: const Text('Download'),
+          onPressed: _installModel,
+          icon: const Icon(Icons.install_desktop, size: 18),
+          label: const Text('Install'),
         );
       case AIModelStatus.downloading:
-        return const SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2),
+      case AIModelStatus.installing:
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Text('${(state.downloadProgress * 100).toInt()}%'),
+          ],
         );
       case AIModelStatus.downloaded:
         return FilledButton.icon(
@@ -392,23 +417,21 @@ class _AISettingsScreenState extends ConsumerState<AISettingsScreen> {
         );
       case AIModelStatus.error:
         return FilledButton.icon(
-          onPressed: () => _downloadModel(model),
+          onPressed: _installModel,
           icon: const Icon(Icons.refresh, size: 18),
           label: const Text('Retry'),
         );
     }
   }
 
-  Future<void> _downloadModel(AIModelConfig model) async {
+  Future<void> _installModel() async {
     try {
-      await ref.read(aIModelNotifierProvider.notifier).downloadModel(
-            config: model,
-          );
+      await ref.read(aIModelNotifierProvider.notifier).installModel();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Download failed: $e'),
+            content: Text('Install failed: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );

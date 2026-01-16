@@ -18,6 +18,7 @@ final onboardingCompleteProvider =
 
 /// Notifier for onboarding completion status.
 class OnboardingNotifier extends StateNotifier<AsyncValue<bool>> {
+  // ignore: unused_field
   final Ref _ref;
 
   OnboardingNotifier(this._ref) : super(const AsyncValue.loading()) {

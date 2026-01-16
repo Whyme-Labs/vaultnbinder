@@ -1,12 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../features/binder/domain/entities/record_entity.dart';
 import '../../../features/cards/domain/entities/card_entity.dart';
 import '../../../features/filing_tray/domain/entities/filing_suggestion_entity.dart';
 import '../../domain/entities/ai_entities.dart';
 import 'gemma_service.dart';
 
-/// Service for analyzing cards and generating filing suggestions.
+/// Service for analyzing cards and generating filing suggestions using FunctionGemma.
 class FilingAnalyzer {
   final GemmaService _gemmaService;
 
@@ -16,20 +18,76 @@ class FilingAnalyzer {
   /// Whether the analyzer is ready.
   bool get isReady => _gemmaService.isReady;
 
-  /// Analyze a card and generate a filing suggestion.
+  /// Analyze a card and generate a filing suggestion using the AI model.
   Future<FilingAnalysisResult?> analyzeCard(CardModel card) async {
     if (!isReady) {
       return null;
     }
 
     try {
-      final prompt = _buildAnalysisPrompt(card);
+      final prompt = _buildFunctionPrompt(card);
+      debugPrint('FilingAnalyzer: Sending prompt:\n$prompt');
+
       final response = await _gemmaService.generate(prompt);
-      return _parseResponse(response);
+      debugPrint('FilingAnalyzer: Got response:\n$response');
+
+      // Parse JSON response
+      final result = _parseResponse(response);
+      debugPrint('FilingAnalyzer: Parsed result: ${result?.recordType ?? "null"}');
+      return result;
     } catch (e) {
+      debugPrint('FilingAnalyzer: Error analyzing card: $e');
       // Return null on failure - don't crash the app
       return null;
     }
+  }
+
+  /// Map filing category to record type.
+  String _mapCategoryToRecordType(String category, String recordType) {
+    // If recordType is already a valid record type, use it
+    final validTypes = ['asset', 'liability', 'coverage', 'contact', 'medical', 'credential', 'document', 'custom'];
+    if (validTypes.contains(recordType.toLowerCase())) {
+      return recordType.toLowerCase();
+    }
+
+    // Map category to record type
+    switch (category.toLowerCase()) {
+      case 'financial':
+        return 'asset';
+      case 'health':
+        return 'medical';
+      case 'legal':
+        return 'document';
+      case 'personal':
+        return 'contact';
+      case 'work':
+        return 'document';
+      case 'education':
+        return 'document';
+      case 'travel':
+        return 'document';
+      case 'home':
+        return 'asset';
+      default:
+        return 'custom';
+    }
+  }
+
+  /// Build a simple, short prompt for filing analysis.
+  ///
+  /// Uses direct JSON output format - keeps prompt short to avoid truncation.
+  String _buildFunctionPrompt(CardModel card) {
+    // Truncate very long content to avoid token limits
+    var content = card.content;
+    if (content.length > 500) {
+      content = '${content.substring(0, 500)}...';
+    }
+
+    return '''Categorize this note. Reply with JSON only.
+
+Note: "$content"
+
+{"type":"note/document/receipt/other","category":"personal/work/financial/health/other","title":"short title","confidence":0.8}''';
   }
 
   /// Analyze multiple cards in batch.
@@ -64,41 +122,10 @@ class FilingAnalyzer {
     );
   }
 
-  /// Build the prompt for card analysis.
-  String _buildAnalysisPrompt(CardModel card) {
-    return '''You are a personal document filing assistant. Analyze the following note and determine how it should be filed.
-
-Available record types:
-- asset: Bank accounts, investments, property, vehicles, valuables
-- liability: Loans, mortgages, credit cards, debts
-- coverage: Insurance policies (health, life, auto, home)
-- contact: People, professionals, emergency contacts
-- medical: Health conditions, medications, allergies, procedures
-- credential: Logins, passwords, API keys, certificates
-- document: Legal documents, contracts, certificates, IDs
-- custom: Anything that doesn't fit the above categories
-
-Note content:
-"""
-${card.content}
-"""
-
-Analyze this note and respond with ONLY a JSON object (no other text) in this exact format:
-{
-  "record_type": "<one of: asset, liability, coverage, contact, medical, credential, document, custom>",
-  "confidence": <number between 0.0 and 1.0>,
-  "suggested_fields": {
-    "<field_name>": "<extracted_value>",
-    ...
-  },
-  "evidence": "<brief explanation of why you chose this record type>",
-  "detected_entities": ["<entity1>", "<entity2>", ...]
-}
-
-JSON response:''';
-  }
-
   /// Parse the AI response into a structured result.
+  ///
+  /// Handles the simplified JSON format:
+  /// {"type":"note/document/receipt/other","category":"personal/work/financial/health/other","title":"short title","confidence":0.8}
   FilingAnalysisResult? _parseResponse(String response) {
     try {
       // Extract JSON from response (in case there's extra text)
@@ -108,33 +135,30 @@ JSON response:''';
       final jsonStr = jsonMatch.group(0)!;
       final json = jsonDecode(jsonStr) as Map<String, dynamic>;
 
-      // Normalize field names (handle snake_case from AI)
-      final recordType = json['record_type'] as String? ??
-                         json['recordType'] as String? ??
-                         'custom';
+      // Get category and type from simplified format
+      final category = json['category'] as String? ?? 'personal';
+      final type = json['type'] as String? ?? 'note';
+      final title = json['title'] as String?;
+
+      // Map category to record type
+      final recordType = _mapCategoryToRecordType(category, type);
 
       final confidence = (json['confidence'] as num?)?.toDouble() ?? 0.5;
 
-      final suggestedFields = json['suggested_fields'] as Map<String, dynamic>? ??
-                              json['suggestedFields'] as Map<String, dynamic>? ??
-                              <String, dynamic>{};
-
-      final evidence = json['evidence'] as String?;
-
-      final detectedEntities = (json['detected_entities'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          (json['detectedEntities'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          <String>[];
+      // Build suggested fields from available data
+      final suggestedFields = <String, dynamic>{};
+      if (title != null && title.isNotEmpty) {
+        suggestedFields['title'] = title;
+      }
+      suggestedFields['type'] = type;
+      suggestedFields['category'] = category;
 
       return FilingAnalysisResult(
         recordType: recordType,
         confidence: confidence.clamp(0.0, 1.0),
         suggestedFields: suggestedFields,
-        evidence: evidence,
-        detectedEntities: detectedEntities,
+        evidence: 'Type: $type, Category: $category',
+        detectedEntities: <String>[],
       );
     } catch (e) {
       return null;

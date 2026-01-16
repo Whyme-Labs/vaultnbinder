@@ -19,71 +19,82 @@ class MonthCalendar extends ConsumerWidget {
       ),
     );
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          // Month navigation
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left),
-                onPressed: () => _changeMonth(ref, -1),
+              // Month navigation
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left, size: 20),
+                    onPressed: () => _changeMonth(ref, -1),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  ),
+                  Text(
+                    DateFormat.yMMMM().format(selectedMonth),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right, size: 20),
+                    onPressed: () => _changeMonth(ref, 1),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  ),
+                ],
               ),
-              Text(
-                DateFormat.yMMMM().format(selectedMonth),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+              const SizedBox(height: 2),
+              // Day of week headers
+              Row(
+                children: ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+                    .map((d) => Expanded(
+                          child: Center(
+                            child: Text(
+                              d,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ))
+                    .toList(),
+              ),
+              const SizedBox(height: 2),
+              // Calendar grid
+              countsAsync.when(
+                data: (counts) => _buildCalendarGrid(
+                  context,
+                  ref,
+                  selectedMonth,
+                  selectedDate,
+                  counts,
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right),
-                onPressed: () => _changeMonth(ref, 1),
+                loading: () => const SizedBox(
+                  height: 120,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (_, __) => _buildCalendarGrid(
+                  context,
+                  ref,
+                  selectedMonth,
+                  selectedDate,
+                  {},
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          // Day of week headers
-          Row(
-            children: ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-                .map((d) => Expanded(
-                      child: Center(
-                        child: Text(
-                          d,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ))
-                .toList(),
-          ),
-          const SizedBox(height: 8),
-          // Calendar grid
-          countsAsync.when(
-            data: (counts) => _buildCalendarGrid(
-              context,
-              ref,
-              selectedMonth,
-              selectedDate,
-              counts,
-            ),
-            loading: () => const SizedBox(
-              height: 200,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (_, __) => _buildCalendarGrid(
-              context,
-              ref,
-              selectedMonth,
-              selectedDate,
-              {},
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -125,20 +136,20 @@ class MonthCalendar extends ConsumerWidget {
             ref.read(selectedDateProvider.notifier).state = date;
           },
           child: Container(
-            margin: const EdgeInsets.all(2),
+            margin: const EdgeInsets.all(1),
             decoration: BoxDecoration(
               color: isSelected ? colorScheme.primary : null,
               border: isToday && !isSelected
-                  ? Border.all(color: colorScheme.primary, width: 2)
+                  ? Border.all(color: colorScheme.primary, width: 1.5)
                   : null,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
                 Text(
                   day.toString(),
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: isSelected
                         ? colorScheme.onPrimary
                         : isToday
@@ -149,15 +160,17 @@ class MonthCalendar extends ConsumerWidget {
                   ),
                 ),
                 if (hasEntries)
-                  Container(
-                    margin: const EdgeInsets.only(top: 2),
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? colorScheme.onPrimary
-                          : colorScheme.primary,
-                      shape: BoxShape.circle,
+                  Positioned(
+                    bottom: 2,
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? colorScheme.onPrimary
+                            : colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
               ],
@@ -171,7 +184,9 @@ class MonthCalendar extends ConsumerWidget {
       crossAxisCount: 7,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1,
+      childAspectRatio: 2.2, // Very compact cells
+      mainAxisSpacing: 0,
+      crossAxisSpacing: 0,
       children: days,
     );
   }

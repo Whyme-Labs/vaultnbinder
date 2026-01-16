@@ -146,6 +146,71 @@ class SeedPhraseService {
     indices.shuffle();
     return indices.take(count).toList()..sort();
   }
+
+  /// Derive only auth keys from a mnemonic (for vault upgrades).
+  ///
+  /// Used when upgrading a legacy vault that already has a VRK.
+  /// Only derives the auth key pair without touching the VRK.
+  Future<AuthKeyPair> deriveAuthKeysFromMnemonic(String mnemonic) async {
+    if (!validateMnemonic(mnemonic)) {
+      throw ArgumentError('Invalid mnemonic phrase');
+    }
+
+    final seed = mnemonicToSeed(mnemonic);
+    return _deriveAuthKeyPair(seed);
+  }
+
+  /// Encrypt an existing VRK with a seed-derived key for backup.
+  ///
+  /// This allows the seed phrase to recover a legacy vault's VRK.
+  Future<Uint8List> encryptVrkForBackup(
+    Uint8List vrk,
+    String mnemonic,
+  ) async {
+    final seed = mnemonicToSeed(mnemonic);
+    // Derive a separate key for VRK encryption (not the VRK itself)
+    final encryptionKey = await _deriveKey(seed, 'vaultnbinder/vrk-backup/v1', 32);
+
+    // Use AES-GCM to encrypt the VRK
+    final algorithm = AesGcm.with256bits();
+    final secretKey = SecretKey(encryptionKey);
+    final nonce = algorithm.newNonce();
+
+    final secretBox = await algorithm.encrypt(
+      vrk,
+      secretKey: secretKey,
+      nonce: nonce,
+    );
+
+    // Return nonce + ciphertext + mac concatenated
+    return Uint8List.fromList([
+      ...nonce,
+      ...secretBox.cipherText,
+      ...secretBox.mac.bytes,
+    ]);
+  }
+
+  /// Decrypt a backup-encrypted VRK using the seed phrase.
+  Future<Uint8List> decryptVrkFromBackup(
+    Uint8List encryptedVrk,
+    String mnemonic,
+  ) async {
+    final seed = mnemonicToSeed(mnemonic);
+    final encryptionKey = await _deriveKey(seed, 'vaultnbinder/vrk-backup/v1', 32);
+
+    final algorithm = AesGcm.with256bits();
+    final secretKey = SecretKey(encryptionKey);
+
+    // Parse nonce (12 bytes), ciphertext, and mac (16 bytes)
+    final nonce = encryptedVrk.sublist(0, 12);
+    final cipherText = encryptedVrk.sublist(12, encryptedVrk.length - 16);
+    final mac = Mac(encryptedVrk.sublist(encryptedVrk.length - 16));
+
+    final secretBox = SecretBox(cipherText, nonce: nonce, mac: mac);
+    final decrypted = await algorithm.decrypt(secretBox, secretKey: secretKey);
+
+    return Uint8List.fromList(decrypted);
+  }
 }
 
 /// Container for all derived keys.

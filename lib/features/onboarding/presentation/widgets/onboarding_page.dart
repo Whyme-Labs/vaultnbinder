@@ -30,13 +30,13 @@ class OnboardingPage extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  data.color.withOpacity(0.8),
+                  data.color.withValues(alpha: 0.8),
                   data.color,
                 ],
               ),
               boxShadow: [
                 BoxShadow(
-                  color: data.color.withOpacity(0.3),
+                  color: data.color.withValues(alpha: 0.3),
                   blurRadius: 24,
                   offset: const Offset(0, 8),
                 ),

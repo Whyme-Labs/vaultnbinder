@@ -81,6 +81,25 @@ class CardRepositoryImpl implements CardRepository {
       vaultRootKey: _vaultRootKey,
     );
 
+    // Encrypt optional life log fields
+    Uint8List? encryptedLogTitle;
+    if (input.logTitle != null) {
+      final titleBytes = Uint8List.fromList(utf8.encode(input.logTitle!));
+      encryptedLogTitle = await _cryptoService.encryptContent(
+        plaintext: titleBytes,
+        dek: dek,
+      );
+    }
+
+    Uint8List? encryptedLocation;
+    if (input.location != null) {
+      final locationBytes = Uint8List.fromList(utf8.encode(input.location!));
+      encryptedLocation = await _cryptoService.encryptContent(
+        plaintext: locationBytes,
+        dek: dek,
+      );
+    }
+
     // Insert into database
     await _cardsDao.insertCard(CardsCompanion.insert(
       id: id,
@@ -90,6 +109,15 @@ class CardRepositoryImpl implements CardRepository {
       filingStatus: const Value('unfiled'),
       createdAt: now,
       updatedAt: now,
+      // Life log fields
+      loggedAt: Value(input.loggedAt),
+      encryptedLogTitle: Value(encryptedLogTitle),
+      encryptedLocation: Value(encryptedLocation),
+      mood: Value(input.mood != null ? _moodToString(input.mood!) : null),
+      tags: Value(input.tags.isNotEmpty ? jsonEncode(input.tags) : null),
+      logCategory: Value(input.logCategory != null
+          ? _logCategoryToString(input.logCategory!)
+          : null),
     ));
 
     // Create canvas position if provided
@@ -122,6 +150,13 @@ class CardRepositoryImpl implements CardRepository {
       filingStatus: FilingStatus.unfiled,
       createdAt: now,
       updatedAt: now,
+      // Life log fields
+      loggedAt: input.loggedAt,
+      logTitle: input.logTitle,
+      location: input.location,
+      mood: input.mood,
+      tags: input.tags,
+      logCategory: input.logCategory,
     );
   }
 
@@ -135,19 +170,22 @@ class CardRepositoryImpl implements CardRepository {
       updatedAt: Value(now),
     );
 
-    // If content is being updated, re-encrypt
-    if (input.content != null) {
-      // Decrypt existing DEK
-      final dek = await _cryptoService.decryptDek(
+    // Decrypt existing DEK (needed for any encrypted field updates)
+    Uint8List? dek;
+    Future<Uint8List> getDek() async {
+      dek ??= await _cryptoService.decryptDek(
         encryptedDek: existingCard.encryptedDek,
         vaultRootKey: _vaultRootKey,
       );
+      return dek!;
+    }
 
-      // Encrypt new content
+    // If content is being updated, re-encrypt
+    if (input.content != null) {
       final contentBytes = Uint8List.fromList(utf8.encode(input.content!));
       final encryptedContent = await _cryptoService.encryptContent(
         plaintext: contentBytes,
-        dek: dek,
+        dek: await getDek(),
       );
 
       companion = companion.copyWith(
@@ -165,6 +203,55 @@ class CardRepositoryImpl implements CardRepository {
       companion = companion.copyWith(
         filingStatus: Value(_filingStatusToString(input.filingStatus!)),
       );
+    }
+
+    // Life log fields
+    if (input.loggedAt != null) {
+      companion = companion.copyWith(loggedAt: Value(input.loggedAt));
+    } else if (input.clearLoggedAt == true) {
+      companion = companion.copyWith(loggedAt: const Value(null));
+    }
+
+    if (input.logTitle != null) {
+      final titleBytes = Uint8List.fromList(utf8.encode(input.logTitle!));
+      final encryptedLogTitle = await _cryptoService.encryptContent(
+        plaintext: titleBytes,
+        dek: await getDek(),
+      );
+      companion = companion.copyWith(encryptedLogTitle: Value(encryptedLogTitle));
+    } else if (input.clearLogTitle == true) {
+      companion = companion.copyWith(encryptedLogTitle: const Value(null));
+    }
+
+    if (input.location != null) {
+      final locationBytes = Uint8List.fromList(utf8.encode(input.location!));
+      final encryptedLocation = await _cryptoService.encryptContent(
+        plaintext: locationBytes,
+        dek: await getDek(),
+      );
+      companion = companion.copyWith(encryptedLocation: Value(encryptedLocation));
+    } else if (input.clearLocation == true) {
+      companion = companion.copyWith(encryptedLocation: const Value(null));
+    }
+
+    if (input.mood != null) {
+      companion = companion.copyWith(mood: Value(_moodToString(input.mood!)));
+    } else if (input.clearMood == true) {
+      companion = companion.copyWith(mood: const Value(null));
+    }
+
+    if (input.tags != null) {
+      companion = companion.copyWith(
+        tags: Value(input.tags!.isNotEmpty ? jsonEncode(input.tags!) : null),
+      );
+    }
+
+    if (input.logCategory != null) {
+      companion = companion.copyWith(
+        logCategory: Value(_logCategoryToString(input.logCategory!)),
+      );
+    } else if (input.clearLogCategory == true) {
+      companion = companion.copyWith(logCategory: const Value(null));
     }
 
     await _cardsDao.updateCard(id, companion);
@@ -290,6 +377,35 @@ class CardRepositoryImpl implements CardRepository {
 
     final content = utf8.decode(contentBytes);
 
+    // Decrypt optional life log fields
+    String? logTitle;
+    if (card.encryptedLogTitle != null) {
+      final titleBytes = await _cryptoService.decryptContent(
+        ciphertext: card.encryptedLogTitle!,
+        dek: dek,
+      );
+      logTitle = utf8.decode(titleBytes);
+    }
+
+    String? location;
+    if (card.encryptedLocation != null) {
+      final locationBytes = await _cryptoService.decryptContent(
+        ciphertext: card.encryptedLocation!,
+        dek: dek,
+      );
+      location = utf8.decode(locationBytes);
+    }
+
+    // Parse tags from JSON
+    List<String> tags = [];
+    if (card.tags != null && card.tags!.isNotEmpty) {
+      try {
+        tags = List<String>.from(jsonDecode(card.tags!) as List);
+      } catch (_) {
+        // Ignore parse errors
+      }
+    }
+
     return CardModel(
       id: card.id,
       content: content,
@@ -298,6 +414,14 @@ class CardRepositoryImpl implements CardRepository {
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
       isDeleted: card.isDeleted,
+      // Life log fields
+      loggedAt: card.loggedAt,
+      logTitle: logTitle,
+      location: location,
+      mood: card.mood != null ? _parseMood(card.mood!) : null,
+      tags: tags,
+      logCategory:
+          card.logCategory != null ? _parseLogCategory(card.logCategory!) : null,
     );
   }
 
@@ -373,5 +497,119 @@ class CardRepositoryImpl implements CardRepository {
       case FilingStatus.unfiled:
         return 'unfiled';
     }
+  }
+
+  Mood _parseMood(String value) {
+    switch (value) {
+      case 'happy':
+        return Mood.happy;
+      case 'excited':
+        return Mood.excited;
+      case 'grateful':
+        return Mood.grateful;
+      case 'calm':
+        return Mood.calm;
+      case 'tired':
+        return Mood.tired;
+      case 'anxious':
+        return Mood.anxious;
+      case 'sad':
+        return Mood.sad;
+      case 'angry':
+        return Mood.angry;
+      default:
+        return Mood.neutral;
+    }
+  }
+
+  String _moodToString(Mood mood) {
+    switch (mood) {
+      case Mood.happy:
+        return 'happy';
+      case Mood.excited:
+        return 'excited';
+      case Mood.grateful:
+        return 'grateful';
+      case Mood.calm:
+        return 'calm';
+      case Mood.neutral:
+        return 'neutral';
+      case Mood.tired:
+        return 'tired';
+      case Mood.anxious:
+        return 'anxious';
+      case Mood.sad:
+        return 'sad';
+      case Mood.angry:
+        return 'angry';
+    }
+  }
+
+  LifeLogCategory _parseLogCategory(String value) {
+    switch (value) {
+      case 'diary':
+        return LifeLogCategory.diary;
+      case 'event':
+        return LifeLogCategory.event;
+      case 'milestone':
+        return LifeLogCategory.milestone;
+      case 'memory':
+        return LifeLogCategory.memory;
+      default:
+        return LifeLogCategory.diary;
+    }
+  }
+
+  String _logCategoryToString(LifeLogCategory category) {
+    switch (category) {
+      case LifeLogCategory.diary:
+        return 'diary';
+      case LifeLogCategory.event:
+        return 'event';
+      case LifeLogCategory.milestone:
+        return 'milestone';
+      case LifeLogCategory.memory:
+        return 'memory';
+    }
+  }
+
+  // ============================================================
+  // LIFE LOG OPERATIONS
+  // ============================================================
+
+  @override
+  Stream<List<CardModel>> watchLoggedCards() {
+    return _cardsDao.watchLoggedCards().asyncMap((cards) async {
+      return Future.wait(cards.map(_decryptCard));
+    });
+  }
+
+  @override
+  Future<List<CardModel>> getLoggedCards() async {
+    final cards = await _cardsDao.getLoggedCards();
+    return Future.wait(cards.map(_decryptCard));
+  }
+
+  @override
+  Stream<List<CardModel>> watchLoggedCardsForMonth(int year, int month) {
+    return _cardsDao.watchLoggedCardsForMonth(year, month).asyncMap((cards) async {
+      return Future.wait(cards.map(_decryptCard));
+    });
+  }
+
+  @override
+  Future<List<CardModel>> getLoggedCardsForDate(DateTime date) async {
+    final cards = await _cardsDao.getLoggedCardsForDate(date);
+    return Future.wait(cards.map(_decryptCard));
+  }
+
+  @override
+  Future<List<DateTime>> getMonthsWithLoggedCards() {
+    return _cardsDao.getMonthsWithLoggedCards();
+  }
+
+  @override
+  Future<Set<int>> getDaysWithLoggedCardsInMonth(int year, int month) {
+    return _cardsDao.getDaysWithLoggedCardsInMonth(year, month);
   }
 }

@@ -61,8 +61,15 @@ dependencies:
   # Local AI (Gemma on-device inference)
   flutter_gemma: ^0.11.14
 
+  # Speech to text (voice transcription)
+  speech_to_text: ^6.6.0
+
   # Icons
   cupertino_icons: ^1.0.8
+  phosphor_flutter: ^2.1.0  # Premium icon set
+
+  # Typography
+  google_fonts: ^6.2.1
 
   # Serverpod client for sync
   serverpod_client: ^3.1.0
@@ -91,9 +98,11 @@ dev_dependencies:
 
   # Testing
   mocktail: ^1.0.4
+  golden_toolkit: ^0.15.0
 
 flutter:
   uses-material-design: true
 
   assets:
     - assets/images/
+    - assets/models/

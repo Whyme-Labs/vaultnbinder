@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -216,6 +215,49 @@ class SyncManager {
       data: jsonBytes,
       vaultRootKey: vaultRootKey,
     );
+  }
+
+  /// Update the auth private key (e.g., after vault upgrade).
+  ///
+  /// This allows re-authentication with newly stored keys.
+  void updateAuthPrivateKey(Uint8List? authPrivateKey) {
+    debugPrint('SyncManager: Updating auth private key');
+    _authPrivateKey = authPrivateKey;
+  }
+
+  /// Re-authenticate with the server using the current auth key.
+  Future<bool> reauthenticate() async {
+    if (_authPrivateKey == null || _vaultId == null || _deviceId == null) {
+      debugPrint('SyncManager: Cannot reauthenticate - missing credentials');
+      return false;
+    }
+
+    try {
+      _updateState(_currentState.copyWith(
+        status: SyncManagerStatus.authenticating,
+      ));
+
+      await _authService.authenticate(
+        vaultId: _vaultId!,
+        deviceId: _deviceId!,
+        authPrivateKey: _authPrivateKey!,
+      );
+
+      _updateState(_currentState.copyWith(
+        status: SyncManagerStatus.ready,
+        isAuthenticated: true,
+      ));
+
+      debugPrint('SyncManager: Re-authentication successful');
+      return true;
+    } catch (e) {
+      debugPrint('SyncManager: Re-authentication failed: $e');
+      _updateState(_currentState.copyWith(
+        status: SyncManagerStatus.error,
+        errorMessage: 'Authentication failed: $e',
+      ));
+      return false;
+    }
   }
 
   /// Dispose resources.

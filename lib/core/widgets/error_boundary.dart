@@ -29,6 +29,9 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
     super.initState();
   }
 
+  /// Handle an error by setting the error state and calling the onError callback.
+  /// Can be called externally via a GlobalKey to manually trigger error display.
+  // ignore: unused_element
   void _handleError(Object error, StackTrace? stackTrace) {
     setState(() {
       _error = error;
@@ -170,7 +173,7 @@ class EmptyStateWidget extends StatelessWidget {
             Icon(
               icon,
               size: 64,
-              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
             const SizedBox(height: 16),
             Text(
@@ -185,7 +188,7 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 subtitle!,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
                 textAlign: TextAlign.center,
               ),
